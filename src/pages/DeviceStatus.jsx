@@ -10,6 +10,7 @@ import { Badge } from '../components/common/Badge';
 import { StatusIndicator } from '../components/common/StatusIndicator';
 import { Esp32BoardPinout } from '../components/visualizers/Esp32BoardPinout';
 import { formatTimestamp } from '../utils/formatters';
+import { getDeviceDiagnostics } from '../utils/deviceDiagnostics';
 
 export const DeviceStatus = () => {
   const { latestPacket, deviceStatus } = useTelemetry();
@@ -18,42 +19,43 @@ export const DeviceStatus = () => {
   const devStatus = deviceStatus || { status: 'Waiting for Data', displayLabel: 'Waiting for Data' };
   const isOnline = devStatus.status === 'Device Online';
 
-  const [diagnosticsRunning, setDiagnosticsRunning] = useState(false);
   const [diagnosticLogs, setDiagnosticLogs] = useState([
-    '[INIT] Hardware bus probe started...',
-    '[I2C-BUS] Scanning addresses 0x08 - 0x77 @ 400kHz...',
-    '[I2C-BUS] Device 0x3C (SSD1306 OLED 128x64) ACK received.',
-    '[I2C-BUS] Device 0x68 (MPU-6050 6-DOF IMU) WHO_AM_I: 0x68 - OK.',
-    '[ADC1] Channel 6 (GPIO 34) MQ-2 analog reading initialized.',
-    '[GPIO] Pin 04 INPUT_PULLUP initialized for emergency SOS trigger.',
-    '[WIFI] Link negotiated with local access point.',
-    '[RTDB] Firebase sync target: /devices/ANVESHAK-ESP32-01/latest.',
+    '[INFO] Telemetry diagnostics ready.',
+    '[INFO] Checks inspect packet fields only; they do not probe I2C or GPIO hardware.',
   ]);
 
-  const runHardwareSelfTest = () => {
-    setDiagnosticsRunning(true);
-    setDiagnosticLogs((prev) => [
-      `[${formatTimestamp(new Date())}] Triggering full subsystem diagnostic self-test...`,
-      ...prev,
+  const runTelemetryCheck = () => {
+    const diagnostics = getDeviceDiagnostics(latestPacket, devStatus);
+    const timestamp = formatTimestamp(new Date());
+    setDiagnosticLogs([
+      `[${timestamp}] Software telemetry availability check`,
+      `[DEVICE] ${diagnostics.device}`,
+      `[MQ-2] ${diagnostics.gas}`,
+      `[MPU6050] ${diagnostics.motion}`,
+      `[OLED] ${diagnostics.display} (no display acknowledgement in telemetry)`,
+      `[SOS GPIO] ${diagnostics.sosButton} (button health is not reported in telemetry)`,
+      '[INFO] No physical hardware self-test or bus probe was performed.',
     ]);
-
-    setTimeout(() => {
-      setDiagnosticLogs((prev) => [
-        `[${formatTimestamp(new Date())}] Self-Test Complete: All hardware endpoints verified. 0 errors.`,
-        ...prev,
-      ]);
-      setDiagnosticsRunning(false);
-    }, 1500);
   };
 
   const getRssiQuality = (rssi) => {
-    if (!rssi) return { label: 'No Signal', color: 'slate' };
-    if (rssi >= -60) return { label: 'Excellent (-58 dBm)', color: 'emerald' };
+    if (typeof rssi !== 'number' || !Number.isFinite(rssi)) return { label: 'Not reported', color: 'slate' };
+    if (rssi >= -60) return { label: 'Excellent', color: 'emerald' };
     if (rssi >= -75) return { label: 'Good', color: 'cyan' };
     return { label: 'Fair / Weak', color: 'amber' };
   };
 
   const rssiQuality = getRssiQuality(esp32?.rssi);
+  const hasChipTemp = typeof esp32?.chipTemp === 'number' && Number.isFinite(esp32.chipTemp);
+  const hasRssi = typeof esp32?.rssi === 'number' && Number.isFinite(esp32.rssi);
+  const hasFreeHeap = typeof esp32?.freeHeap === 'number' && Number.isFinite(esp32.freeHeap);
+  const hasUptime = typeof esp32?.uptimeSeconds === 'number' && Number.isFinite(esp32.uptimeSeconds);
+  const diagnosticState = getDeviceDiagnostics(latestPacket, devStatus);
+  const badgeVariant = (status) => status === 'DATA RECEIVED'
+    ? 'clean'
+    : status === 'NO READING' || status === 'DEVICE NOT ONLINE'
+      ? 'warning'
+      : 'outline';
 
   return (
     <div className="space-y-6">
@@ -68,18 +70,18 @@ export const DeviceStatus = () => {
             </Badge>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Main Monitoring Device hardware registers, peripheral diagnostics, memory telemetry, and bus connections.
+            Device heartbeat and reported telemetry. Missing fields are shown as unavailable, not treated as proof of hardware failure.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <button
-            onClick={runHardwareSelfTest}
-            disabled={diagnosticsRunning || !isOnline}
+            onClick={runTelemetryCheck}
+            disabled={!latestPacket}
             className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 shadow-sm transition-colors disabled:opacity-50"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-cyan-600 ${diagnosticsRunning ? 'animate-spin' : ''}`} />
-            <span>Run Self-Test</span>
+            <RefreshCw className="w-3.5 h-3.5 text-cyan-600" />
+            <span>Check Telemetry</span>
           </button>
         </div>
       </div>
@@ -109,13 +111,13 @@ export const DeviceStatus = () => {
             <div className="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200">
               <span className="text-slate-500 block text-[10px]">SYSTEM UPTIME</span>
               <span className="text-slate-800 font-bold">
-                {isOnline ? `${Math.floor((esp32?.uptimeSeconds || 0) / 60)} min ${(esp32?.uptimeSeconds || 0) % 60}s` : '--'}
+                {isOnline && hasUptime ? `${Math.floor(esp32.uptimeSeconds / 60)} min ${esp32.uptimeSeconds % 60}s` : '--'}
               </span>
             </div>
             <div className="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200">
               <span className="text-slate-500 block text-[10px]">MCU CORE TEMP</span>
               <span className="text-cyan-700 font-bold">
-                {isOnline ? `${esp32?.chipTemp || 41.5} °C` : '--'}
+                {isOnline && hasChipTemp ? `${esp32.chipTemp} °C` : '--'}
               </span>
             </div>
           </div>
@@ -126,26 +128,26 @@ export const DeviceStatus = () => {
           <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
             <span className="text-slate-500 block text-[10px]">WIFI RSSI STRENGTH</span>
             <span className="text-base font-bold text-emerald-700">
-              {isOnline ? `${esp32?.rssi} dBm` : '0 dBm'}
+              {isOnline && hasRssi ? `${esp32.rssi} dBm` : '--'}
             </span>
             <span className="text-[10px] text-slate-500 block mt-0.5">{rssiQuality.label} • 2.4GHz</span>
           </div>
           <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
             <span className="text-slate-500 block text-[10px]">FREE HEAP SRAM</span>
             <span className="text-base font-bold text-amber-700">
-              {isOnline ? `${Math.round((esp32?.freeHeap || 0) / 1024)} KB` : '0 KB'}
+              {isOnline && hasFreeHeap ? `${Math.round(esp32.freeHeap / 1024)} KB` : '--'}
             </span>
-            <span className="text-[10px] text-slate-500 block mt-0.5">Total: 520 KB SRAM</span>
+            <span className="text-[10px] text-slate-500 block mt-0.5">Reported by firmware when available</span>
           </div>
           <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
             <span className="text-slate-500 block text-[10px]">SPI FLASH MEMORY</span>
-            <span className="text-base font-bold text-slate-800">4.0 MB</span>
-            <span className="text-[10px] text-slate-500 block mt-0.5">Dual SPI @ 80MHz</span>
+            <span className="text-base font-bold text-slate-800">--</span>
+            <span className="text-[10px] text-slate-500 block mt-0.5">Not included in telemetry</span>
           </div>
           <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
             <span className="text-slate-500 block text-[10px]">CPU CORE CLOCK</span>
-            <span className="text-base font-bold text-cyan-700">240 MHz</span>
-            <span className="text-[10px] text-slate-500 block mt-0.5">Dual Xtensa 32-bit</span>
+            <span className="text-base font-bold text-cyan-700">--</span>
+            <span className="text-[10px] text-slate-500 block mt-0.5">Not included in telemetry</span>
           </div>
         </div>
       </div>
@@ -160,40 +162,40 @@ export const DeviceStatus = () => {
         <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm space-y-3">
           <div className="flex items-center gap-2 pb-2 border-b border-slate-200">
             <Server className="w-4 h-4 text-cyan-600" />
-            <h3 className="text-sm font-bold text-slate-900">Connected Sensors & Peripheral Health</h3>
+            <h3 className="text-sm font-bold text-slate-900">Sensor Telemetry & Peripheral Reporting</h3>
           </div>
 
           <div className="space-y-2.5 font-mono text-xs">
             {/* MQ-2 Gas */}
             <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
               <div>
-                <div className="font-bold text-slate-800">Gas & Smoke Sensor</div>
-                <div className="text-[11px] text-slate-500">Gas Sensor Input: GPIO 34 (ADC1_CH6) • 5V Heater</div>
+                <div className="font-bold text-slate-800">Gas & Smoke Sensor (MQ-2)</div>
+                <div className="text-[11px] text-slate-500">GPIO 34 • status based on the latest raw ADC / ppm fields</div>
               </div>
-              <Badge variant={isOnline ? 'clean' : 'outline'} size="xs">
-                {isOnline ? 'CONNECTED' : 'DISCONNECTED'}
+              <Badge variant={badgeVariant(diagnosticState.gas)} size="xs">
+                {diagnosticState.gas}
               </Badge>
             </div>
 
             {/* MPU-6050 Motion */}
             <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
               <div>
-                <div className="font-bold text-slate-800">Motion Sensor</div>
-                <div className="text-[11px] text-slate-500">Motion Sensor Connection: I2C 0x68 (SDA 21, SCL 22)</div>
+                <div className="font-bold text-slate-800">Motion Sensor (MPU-6050)</div>
+                <div className="text-[11px] text-slate-500">I2C 0x68 • requires all three acceleration axes</div>
               </div>
-              <Badge variant={isOnline ? 'clean' : 'outline'} size="xs">
-                {isOnline ? 'CONNECTED' : 'SENSOR NOT RESPONDING'}
+              <Badge variant={badgeVariant(diagnosticState.motion)} size="xs">
+                {diagnosticState.motion}
               </Badge>
             </div>
 
             {/* SSD1306 OLED */}
             <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
               <div>
-                <div className="font-bold text-slate-800">Display Screen</div>
-                <div className="text-[11px] text-slate-500">Display Connection: I2C 0x3C (128x64 OLED)</div>
+                <div className="font-bold text-slate-800">Display Screen (SSD1306)</div>
+                <div className="text-[11px] text-slate-500">I2C 0x3C • firmware does not report display acknowledgements</div>
               </div>
-              <Badge variant={isOnline ? 'clean' : 'outline'} size="xs">
-                {isOnline ? 'CONNECTED' : 'DISCONNECTED'}
+              <Badge variant="outline" size="xs">
+                {diagnosticState.display}
               </Badge>
             </div>
 
@@ -201,10 +203,10 @@ export const DeviceStatus = () => {
             <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
               <div>
                 <div className="font-bold text-slate-800">Emergency SOS Button</div>
-                <div className="text-[11px] text-slate-500">Emergency Input: GPIO 04 • Pull-up Armed</div>
+                <div className="text-[11px] text-slate-500">GPIO 04 • button electrical health is not included in telemetry</div>
               </div>
-              <Badge variant={isOnline ? 'clean' : 'outline'} size="xs">
-                {isOnline ? 'ARMED' : 'DISCONNECTED'}
+              <Badge variant="outline" size="xs">
+                {diagnosticState.sosButton}
               </Badge>
             </div>
           </div>
@@ -216,9 +218,9 @@ export const DeviceStatus = () => {
             <div className="flex items-center justify-between pb-2 border-b border-slate-200 mb-3">
               <div className="flex items-center gap-2">
                 <Terminal className="w-4 h-4 text-cyan-600" />
-                <h3 className="text-sm font-bold text-slate-900">Firmware Diagnostics Console</h3>
+                <h3 className="text-sm font-bold text-slate-900">Telemetry Diagnostics (Software Only)</h3>
               </div>
-              <span className="text-[10px] font-mono text-slate-500">Baud: 115200</span>
+              <span className="text-[10px] font-mono text-slate-500">Latest packet</span>
             </div>
 
             <div className="h-60 rounded-lg bg-slate-900 border border-slate-800 p-3 font-mono text-[11px] text-cyan-300/90 overflow-y-auto space-y-1 select-text shadow-inner">
@@ -231,9 +233,8 @@ export const DeviceStatus = () => {
             </div>
           </div>
 
-          <div className="pt-3 border-t border-slate-200 text-[11px] text-slate-500 font-mono flex items-center justify-between">
-            <span>Kernel: FreeRTOS v10.2</span>
-            <span>Framework: ESP-IDF / Arduino core</span>
+          <div className="pt-3 border-t border-slate-200 text-[11px] text-slate-500">
+            This check validates fields received by the dashboard only. It cannot verify I2C devices, GPIO wiring, or physical sensor operation.
           </div>
         </div>
 
