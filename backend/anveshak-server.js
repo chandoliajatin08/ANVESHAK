@@ -11,6 +11,7 @@
  */
 
 import { reading, sensorReadings } from '../shared/readings.js';
+import { isPacket, parseSerialJson } from './packet-input.js';
 import { legacyParser } from './legacy-frame.js';
 import express from 'express';
 import cors from 'cors';
@@ -204,7 +205,7 @@ function buildLoraInfo(deviceId, payload, source) {
  * Handles packets from either HTTP POST or USB Serial Bridge
  */
 function processTelemetry(payload, sourceOverride = 'hardware') {
-  if (!payload || typeof payload !== 'object') return null;
+  if (!isPacket(payload)) return null;
 
   const deviceId = payload.device || 'ANVESHAK-ESP32-01';
   const now = new Date().toISOString();
@@ -351,7 +352,7 @@ app.post('/api/ingest', async (req, res) => {
   }
 
   const payload = req.body;
-  if (!payload || typeof payload !== 'object') {
+  if (!isPacket(payload)) {
     return res.status(400).json({ error: 'Bad Request: Missing or invalid JSON body.' });
   }
 
@@ -428,6 +429,13 @@ async function initSerialMonitor() {
         return;
       }
 
+      // Keep JSON text out of the legacy parser, even for malformed frames.
+      if (line.startsWith('{') || line.startsWith('[')) {
+        const parsed = parseSerialJson(line);
+        if (parsed) processTelemetry(parsed, 'usb-serial');
+        return;
+      }
+
       // -------------------------------------------------------------
       // Format 1: Text Telemetry Format (Current Hardware Output)
       // Example:
@@ -448,30 +456,6 @@ async function initSerialMonitor() {
           },
         }, 'usb-hardware');
         return;
-      }
-
-      // -------------------------------------------------------------
-      // Format 2: Tagged [ANVESHAK_DATA]{...}
-      // -------------------------------------------------------------
-      if (line.startsWith('[ANVESHAK_DATA]')) {
-        try {
-          const jsonStr = line.slice('[ANVESHAK_DATA]'.length).trim();
-          const parsed = JSON.parse(jsonStr);
-          processTelemetry(parsed, 'usb-serial');
-        } catch {}
-        return;
-      }
-
-      // -------------------------------------------------------------
-      // Format 3: Raw JSON telemetry packet
-      // -------------------------------------------------------------
-      if (line.startsWith('{') && line.endsWith('}')) {
-        try {
-          const parsed = JSON.parse(line);
-          if (parsed.mq2 || parsed.mpu6050 || parsed.gas_adc) {
-            processTelemetry(parsed, 'usb-serial');
-          }
-        } catch {}
       }
     });
 

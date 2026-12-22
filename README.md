@@ -171,6 +171,8 @@ npm start
 
 The backend runs on `http://localhost:5000` (`/api/stream`, `/api/latest`, `/api/history`, `POST /api/ingest`, `/health`). Firebase sync is optional and stays off unless configured in `.env`.
 
+Send one nonempty JSON object per HTTP request or tagged USB line. The local server rejects arrays and empty objects. Untagged USB JSON can report an individual sensor or a boolean `sosActive` or `fallDetected` update. For example, `{"gas_adc":0}` records a real zero. Use the `[ANVESHAK_DATA]` prefix for metadata-only USB packets.
+
 **No LoRa? Use the cable:** plug the helmet into the laptop instead of the gateway. The helmet also prints its full data as `[ANVESHAK_DATA]{json}` on USB, so the dashboard works the same way.
 
 ### 4. Dashboard
