@@ -29,6 +29,7 @@ import {
   off,
 } from '../services/firebase';
 import { useAuth } from '../context/AuthContext';
+import { customRange, inRange, presetRange } from '../utils/historyRange';
 import { createHistoryCsvUrl } from '../utils/historyCsv';
 import {
   formatADC,
@@ -82,40 +83,17 @@ const normalizeHistoryItem = (item, id) => {
 
 export const HistoricalData = () => {
   const { firebaseUser, authReady } = useAuth();
-  // Date range presets
-  const [preset, setPreset] = useState('24h'); // '1h' | '6h' | '24h' | '7d' | 'custom'
-  const [startDate, setStartDate] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 1);
-    return d.toISOString().slice(0, 16);
-  });
-  const [endDate, setEndDate] = useState(() => new Date().toISOString().slice(0, 16));
+  const [range, setRange] = useState(() => presetRange('24h'));
+  const { preset, startDate, endDate } = range;
 
   const [activeMetric, setActiveMetric] = useState('gas'); // 'gas' | 'accel' | 'gyro' | 'temp'
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(1);
   const rowsPerPage = 10;
 
-  // Handle Preset Change
-  const handlePresetSelect = (p) => {
-    setPreset(p);
-    const now = new Date();
-    let start = new Date();
-
-    if (p === '1h') {
-      start.setHours(now.getHours() - 1);
-    } else if (p === '6h') {
-      start.setHours(now.getHours() - 6);
-    } else if (p === '24h') {
-      start.setDate(now.getDate() - 1);
-    } else if (p === '7d') {
-      start.setDate(now.getDate() - 7);
-    }
-
-    if (p !== 'custom') {
-      setStartDate(start.toISOString().slice(0, 16));
-      setEndDate(now.toISOString().slice(0, 16));
-    }
+  const selectRange = (next) => {
+    setPage(1);
+    setRange(next);
   };
 
   const [firebaseLogs, setFirebaseLogs] = useState(null);
@@ -147,13 +125,7 @@ export const HistoricalData = () => {
         if (data && typeof data === 'object') {
           const list = Object.keys(data)
             .map((key) => normalizeHistoryItem(data[key], key))
-            .filter((item) => {
-              if (!item || !item.timestamp) return false;
-              const t = new Date(item.timestamp).getTime();
-              const s = new Date(startDate).getTime();
-              const e = new Date(endDate).getTime();
-              return t >= s && t <= e;
-            });
+            .filter((item) => item && inRange(item.timestamp, range));
           setFirebaseLogs(list);
         } else {
           setFirebaseLogs([]);
@@ -170,7 +142,7 @@ export const HistoricalData = () => {
       if (typeof unsubscribe === 'function') unsubscribe();
       off(historyRef);
     };
-  }, [startDate, endDate, authReady, firebaseUser]);
+  }, [range, authReady, firebaseUser]);
 
   // Production hardware logs only - strictly no simulated fallbacks
   const logs = useMemo(() => {
@@ -314,7 +286,7 @@ export const HistoricalData = () => {
             ].map((p) => (
               <button
                 key={p.id}
-                onClick={() => handlePresetSelect(p.id)}
+                onClick={() => selectRange(p.id === 'custom' ? customRange(startDate, endDate) : presetRange(p.id))}
                 className={`px-2.5 py-1 rounded transition-colors ${
                   preset === p.id
                     ? 'bg-cyan-50 text-cyan-700 border border-cyan-300 font-bold shadow-sm'
@@ -334,10 +306,7 @@ export const HistoricalData = () => {
             <input
               type="datetime-local"
               value={startDate}
-              onChange={(e) => {
-                setStartDate(e.target.value);
-                setPreset('custom');
-              }}
+              onChange={(e) => selectRange(customRange(e.target.value, endDate))}
               className="w-full px-3 py-1.5 rounded-lg bg-slate-50 text-slate-800 border border-slate-300 focus:outline-none focus:border-cyan-500 focus:bg-white"
             />
           </div>
@@ -346,10 +315,7 @@ export const HistoricalData = () => {
             <input
               type="datetime-local"
               value={endDate}
-              onChange={(e) => {
-                setEndDate(e.target.value);
-                setPreset('custom');
-              }}
+              onChange={(e) => selectRange(customRange(startDate, e.target.value))}
               className="w-full px-3 py-1.5 rounded-lg bg-slate-50 text-slate-800 border border-slate-300 focus:outline-none focus:border-cyan-500 focus:bg-white"
             />
           </div>

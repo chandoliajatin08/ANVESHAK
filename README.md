@@ -182,6 +182,12 @@ npm run dev
 
 Open `http://localhost:5173`.
 
+History presets use elapsed time ending when you select them. The date inputs show your browser’s local time. Custom ranges include the entire final minute. For example, selecting **Last 1 Hour** at 15:30 in India should show 14:30 to 15:30.
+
+| Older builds displayed UTC as local time | Local time in India |
+| --- | --- |
+| ![History inputs showing 09:00 to 10:00](docs/history-before.png) | ![History inputs showing 14:30 to 15:30](docs/history-after.png) |
+
 In **History**, select a date range and choose **Export CSV Dataset**. The download includes all loaded records in that range, across pages. The table search only filters the on-screen list. The UTF-8 file keeps the original 12 columns and preserves alert text such as `Zone #3, check "A"`. Use a CSV reader that supports quoted fields because one alert can span multiple lines.
 
 ---
