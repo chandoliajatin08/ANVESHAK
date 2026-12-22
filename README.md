@@ -82,7 +82,9 @@ Runs on every packet:
 
 Each helmet has separate 60-second histories for MQ-4 methane (ppm), MQ-2 combustible gas (ppm) and each sensor’s raw ADC readings. In raw mode the higher reading is selected (MQ-2 wins ties). Only the selected measurement updates its history. When the measurement changes, the engine uses any matching samples still in the window. It reports `learning` until at least 8 samples span 15 seconds. The current gas level still contributes to the score during learning.
 
-Run `node --test backend/gas-history.test.js` from the repository root with Node.js 22 or 24 to check metric changes and history expiry. These tests use synthetic readings and require no npm install.
+Fall confidence requires a positive integer impact ID and finite values for `peakG`, `minG`, `tiltDeg` and `stillRatio`. A blank minimum leaves confidence unavailable (`null`). A measured zero is valid. A complete repeat of the same impact can supply the missing data. Without an impact ID, the previous score may appear as `lastImpactScore` only. The helmet's fall flag and SOS still count toward risk when confidence is unavailable.
+
+Run `node --test backend/gas-history.test.js backend/fall-confidence.test.js` from the repository root with Node.js 22 or 24 to check metric changes, history expiry and incomplete impact reports. These tests use synthetic readings and require no npm install.
 
 To see example risk scores without hardware, run the demo.
 

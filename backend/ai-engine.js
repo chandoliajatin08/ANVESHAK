@@ -18,6 +18,8 @@
  * ============================================================================
  */
 
+import { reading } from '../shared/readings.js';
+
 const WINDOW_MS = 60_000;          // gas history used for prediction
 const MIN_POINTS = 8;              // need at least this many readings
 const MIN_SPAN_MS = 15_000;        // and at least 15 s of history
@@ -30,7 +32,7 @@ const round = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v) ? 
 
 function getState(deviceId) {
   if (!deviceState.has(deviceId)) {
-    deviceState.set(deviceId, { gasByMetric: new Map(), lastMoveAt: Date.now(), lastFallEventId: null, lastFallScore: null });
+    deviceState.set(deviceId, { gasByMetric: new Map(), lastMoveAt: Date.now(), lastFallScore: null });
   }
   return deviceState.get(deviceId);
 }
@@ -122,11 +124,16 @@ function analyseGas(state, metric, now) {
 
 /** Confidence (0-1) that an impact was a real fall, from the helmet's impact features. */
 function scoreFall(ev) {
-  if (!ev || !ev.id) return null;
-  const impact = clamp((ev.peakG - 2.0) / 2.0, 0, 1);       // 2 g -> 0, 4 g -> 1
-  const freeFall = clamp((0.8 - ev.minG) / 0.6, 0, 1);      // 0.8 g -> 0, 0.2 g -> 1
-  const tilt = clamp((ev.tiltDeg - 30) / 60, 0, 1);         // 30 deg -> 0, 90 deg -> 1
-  const still = clamp((ev.stillRatio - 0.4) / 0.6, 0, 1);   // 40% -> 0, 100% -> 1
+  const peakG = reading(ev.peakG);
+  const minG = reading(ev.minG);
+  const tiltDeg = reading(ev.tiltDeg);
+  const stillRatio = reading(ev.stillRatio);
+  if ([peakG, minG, tiltDeg, stillRatio].includes(null)) return null;
+
+  const impact = clamp((peakG - 2.0) / 2.0, 0, 1);       // 2 g -> 0, 4 g -> 1
+  const freeFall = clamp((0.8 - minG) / 0.6, 0, 1);      // 0.8 g -> 0, 0.2 g -> 1
+  const tilt = clamp((tiltDeg - 30) / 60, 0, 1);         // 30 deg -> 0, 90 deg -> 1
+  const still = clamp((stillRatio - 0.4) / 0.6, 0, 1);   // 40% -> 0, 100% -> 1
   return round(0.3 * impact + 0.15 * freeFall + 0.3 * tilt + 0.25 * still, 2);
 }
 
@@ -149,15 +156,14 @@ export function analysePacket(packet) {
 
   const gas = analyseGas(state, selectGasMetric(packet), now);
 
-  // Fall confidence: re-score only when the helmet reports a new impact event
-  const ev = packet.fallEvent;
-  if (ev && ev.id && ev.id !== state.lastFallEventId) {
-    state.lastFallEventId = ev.id;
-    state.lastFallScore = scoreFall(ev);
-  }
+  // The helmet repeats the same impact ID. A later packet may fill in missing fields.
+  const impactId = reading(packet.fallEvent?.id);
+  const hasImpact = Number.isSafeInteger(impactId) && impactId > 0;
+  const impactScore = hasImpact ? scoreFall(packet.fallEvent) : null;
+  if (hasImpact) state.lastFallScore = impactScore;
   const fall = {
     detected: Boolean(packet.fallDetected),
-    confidence: packet.fallDetected ? state.lastFallScore : null,
+    confidence: packet.fallDetected ? impactScore : null,
     lastImpactScore: state.lastFallScore,
   };
 
