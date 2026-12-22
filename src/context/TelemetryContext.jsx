@@ -1,4 +1,5 @@
 import { reading, sensorReadings } from '../../shared/readings.js';
+import { packetDelivery } from '../utils/packetDelivery';
 import { gasAlert } from '../utils/gasAlert';
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { soundEffects } from '../services/soundEffects';
@@ -33,7 +34,7 @@ export const parseHardwarePacket = (val) => {
   const source = isSimulated ? 'test-packet' : (val.source || 'hardware');
 
   return {
-    timestamp: val.timestamp || new Date().toISOString(),
+    timestamp: val.timestamp || val.heartbeat || new Date().toISOString(),
     heartbeat: val.heartbeat || val.timestamp || null,
     isSimulated,
     isTestPacket: isSimulated,
@@ -99,6 +100,7 @@ export const TelemetryProvider = ({ children }) => {
 
   // Latest Telemetry Packet - strictly null until authentic hardware data arrives
   const [latestPacket, setLatestPacket] = useState(null);
+  const previousPacket = useRef(null);
 
   // Rolling buffer for live charts - strictly populated by incoming hardware frames
   const [historyBuffer, setHistoryBuffer] = useState([]);
@@ -291,10 +293,15 @@ export const TelemetryProvider = ({ children }) => {
     setLiveError(null);
     setFirebaseError(null);
     setLiveLoading(false);
-    setLiveLastPacketTime(Date.now());
+    if (streamPaused) return;
 
-    if (!streamPaused) {
-      setLatestPacket(hwPacket);
+    const receivedAt = Date.now();
+    const delivery = packetDelivery(previousPacket.current, hwPacket, receivedAt);
+    if (delivery === 'ignore') return;
+    previousPacket.current = hwPacket;
+    setLiveLastPacketTime(receivedAt);
+    setLatestPacket(hwPacket);
+    if (delivery === 'live') {
       setHistoryBuffer((prev) => [...prev.slice(-29), hwPacket]);
       evaluateAlerts(hwPacket);
     }
