@@ -20,6 +20,7 @@ import {
   AreaChart,
   Area,
 } from 'recharts';
+import { historyAlert } from '../utils/historyAlert';
 import { Badge } from '../components/common/Badge';
 import {
   initFirebase,
@@ -76,7 +77,7 @@ const normalizeHistoryItem = (item, id) => {
       gForce: gForce !== null && !isNaN(Number(gForce)) ? Number(Number(gForce).toFixed(2)) : 0,
       tempC,
     },
-    alert: item.alert || (item.sosActive ? { type: 'SOS_TRIGGER', message: 'Physical Emergency SOS engaged' } : null),
+    alert: historyAlert(item),
   };
 };
 
@@ -245,8 +246,8 @@ export const HistoricalData = () => {
     const q = searchQuery.toLowerCase();
     return logs.filter(
       (l) =>
-        l.timestamp.toLowerCase().includes(q) ||
-        (l.alert && l.alert.message.toLowerCase().includes(q))
+        String(l.timestamp).toLowerCase().includes(q) ||
+        [l.alert?.message, l.alert?.type].some(value => String(value ?? '').toLowerCase().includes(q))
     );
   }, [logs, searchQuery]);
 

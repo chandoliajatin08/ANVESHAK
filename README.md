@@ -186,6 +186,14 @@ In **History**, select a date range and choose **Export CSV Dataset**. The downl
 
 ---
 
+### Incident records in History
+
+When a stored alert is absent, History uses the reported SOS and fall flags and helmet status. The alert count tracks records with an incident. A simultaneous SOS and fall share one row, with both messages in the CSV. Raw ADC values alone do not generate retrospective alerts.
+
+| Previous interpretation | Reported incidents preserved |
+| --- | --- |
+| ![Missed helmet events](docs/incidents-before.png) | ![History showing fall, warning, danger and combined flags](docs/incidents-after.png) |
+
 ### Dashboard diagnostics and sensor availability
 
 The Device Diagnostics page reports the ESP32 heartbeat separately from individual sensor telemetry. MQ-2 is marked **DATA RECEIVED** only when a finite raw ADC or ppm value is present; MPU-6050 is marked **DATA RECEIVED** only when all three acceleration axes are present. Missing values are shown as **NO READING**, while display and SOS-button electrical health remain **NOT REPORTED** because the current telemetry packet does not include hardware acknowledgements for those peripherals.
