@@ -95,16 +95,20 @@ test('simulated gas samples cannot create a spike on the first live packet', t =
 
 test('simulated movement and impacts leave live stillness and impact history intact', t => {
   t.mock.timers.enable({ apis: ['Date'], now: 1700000000000 });
-  analysePacket(packet(400));
+  const stationary = {
+    ...packet(400),
+    mpu6050: { accel: { x: 0, y: 0, z: 1 }, gyro: { x: 0, y: 0, z: 0 } },
+  };
+  analysePacket(stationary);
   t.mock.timers.tick(12000);
   const simulated = analysePacket({
     ...packet(400),
     isSimulated: true,
-    mpu6050: { accel: { x: 2, y: 0, z: 0 } },
+    mpu6050: { ...stationary.mpu6050, accel: { x: 2, y: 0, z: 0 } },
     fallEvent: { id: 1, peakG: 4, minG: 0, tiltDeg: 90, stillRatio: 1 },
   });
   assert.equal(simulated.fall.lastImpactScore, 1);
-  const live = analysePacket({ ...packet(400), isSimulated: false });
+  const live = analysePacket({ ...stationary, isSimulated: false });
   assert.equal(live.stillSeconds, 12);
   assert.equal(live.fall.lastImpactScore, null);
 });

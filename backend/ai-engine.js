@@ -34,7 +34,7 @@ const round = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v) ? 
 function getState(deviceId, isSimulated) {
   const deviceState = isSimulated ? simulatedState : liveState;
   if (!deviceState.has(deviceId)) {
-    deviceState.set(deviceId, { gasByMetric: new Map(), lastMoveAt: Date.now(), lastFallScore: null });
+    deviceState.set(deviceId, { gasByMetric: new Map(), stillSince: null, lastMotionAt: null, inFall: false, lastFallScore: null });
   }
   return deviceState.get(deviceId);
 }
@@ -139,6 +139,30 @@ function scoreFall(ev) {
   return round(0.3 * impact + 0.15 * freeFall + 0.3 * tilt + 0.25 * still, 2);
 }
 
+// Use the dashboard's 15-second heartbeat timeout to break long gaps.
+const MOTION_TIMEOUT_MS = 15_000;
+
+function updateStillness(state, packet, now) {
+  const a = packet.mpu6050?.accel;
+  const g = packet.mpu6050?.gyro;
+  if (packet.esp32?.isOnline === false ||
+      ![a?.x, a?.y, a?.z, g?.x, g?.y, g?.z].every(Number.isFinite)) {
+    state.stillSince = null;
+    return null;
+  }
+
+  const mag = Math.sqrt(a.x ** 2 + a.y ** 2 + a.z ** 2);
+  const gyro = Math.sqrt(g.x ** 2 + g.y ** 2 + g.z ** 2);
+  const moving = Math.abs(mag - 1) > 0.12 || gyro > 25;
+  const newFall = packet.fallDetected && !state.inFall;
+  if (state.stillSince === null || now - state.lastMotionAt > MOTION_TIMEOUT_MS || moving || newFall) {
+    state.stillSince = now;
+  }
+  state.lastMotionAt = now;
+  state.inFall = Boolean(packet.fallDetected);
+  return Math.round((now - state.stillSince) / 1000);
+}
+
 /**
  * Main entry: analyse one sanitized packet and return the AI block.
  */
@@ -146,16 +170,7 @@ export function analysePacket(packet) {
   const now = Date.now();
   const state = getState(packet.device || 'unknown', packet.isSimulated);
 
-  // Movement / stillness tracking (from the latest accel + gyro sample)
-  const a = packet.mpu6050?.accel || {};
-  const g = packet.mpu6050?.gyro || {};
-  if (a.x !== null && a.x !== undefined) {
-    const mag = Math.sqrt(a.x ** 2 + a.y ** 2 + a.z ** 2);
-    const gyro = Math.sqrt((g.x ?? 0) ** 2 + (g.y ?? 0) ** 2 + (g.z ?? 0) ** 2);
-    if (Math.abs(mag - 1) > 0.12 || gyro > 25) state.lastMoveAt = now;
-  }
-  const stillSeconds = Math.round((now - state.lastMoveAt) / 1000);
-
+  const stillSeconds = updateStillness(state, packet, now);
   const gas = analyseGas(state, selectGasMetric(packet), now);
 
   // The helmet repeats the same impact ID. A later packet may fill in missing fields.
@@ -188,7 +203,8 @@ export function analysePacket(packet) {
 
   if (!gas) reasons.push('Gas readings unavailable');
   if (fall.detected) { score += 30; reasons.push('Fall detected by helmet (+30)'); }
-  if (fall.detected && stillSeconds > 10) { score += 20; reasons.push(`No movement for ${stillSeconds}s after fall (+20)`); }
+  if (stillSeconds === null) reasons.push('Motion readings unavailable');
+  else if (fall.detected && stillSeconds > 10) { score += 20; reasons.push(`No movement for ${stillSeconds}s after fall (+20)`); }
   else if (!fall.detected && stillSeconds > 120) { score += 10; reasons.push(`No movement for ${stillSeconds}s (+10)`); }
 
   if (packet.sosActive) { score = 100; reasons.unshift('SOS pressed by miner (score set to 100)'); }

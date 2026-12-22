@@ -82,6 +82,8 @@ Runs on every packet:
 
 Each helmet has separate 60-second histories for MQ-4 methane (ppm), MQ-2 combustible gas (ppm) and each sensor’s raw ADC readings. In raw mode the higher reading is selected (MQ-2 wins ties). Only the selected measurement updates its history. When the measurement changes, the engine uses any matching samples still in the window. It reports `learning` until at least 8 samples span 15 seconds. The current gas level still contributes to the score during learning.
 
+The engine reports `stillSeconds: null` when any acceleration or gyroscope axis is missing or the device reports itself offline. It awards no inactivity points for that packet. Timing starts again with complete motion data, after a gap longer than the dashboard’s 15-second heartbeat timeout, or when the helmet first reports a fall. The fall flag and SOS remain independent of motion availability.
+
 Fall confidence requires a positive integer impact ID and finite values for `peakG`, `minG`, `tiltDeg` and `stillRatio`. A blank minimum leaves confidence unavailable (`null`). A measured zero is valid. A complete repeat of the same impact can supply the missing data. Without an impact ID, the previous score may appear as `lastImpactScore` only. The helmet's fall flag and SOS still count toward risk when confidence is unavailable.
 
 The backend keeps separate risk histories for live and simulated packets, even when they share a device ID. Mark test inputs with `isSimulated: true`, `isTestPacket: true` or `source: "test-packet"`. Each stream tracks its own gas trends, time since movement and last impact score. Unmarked packets use the live history. Test packets can still appear in the dashboard and history feed.
