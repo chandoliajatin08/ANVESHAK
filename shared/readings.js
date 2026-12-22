@@ -16,12 +16,17 @@ function calibrated(value) {
 
 export function sensorReadings(p) {
   const rawAdc = reading(p.mq2?.rawAdc, p.mq2?.adc, p.gas_adc, p.gas);
+  const mq4Raw = reading(p.mq4?.rawAdc);
+  const mq4Ppm = calibrated(p.mq4?.ppm);
+  // Explicitly disabled firmware may still send placeholder values.
+  const mq4Enabled = Boolean(p.mq4?.enabled ?? (mq4Raw !== null || mq4Ppm !== null));
   return {
     rawAdc,
     voltage: reading(p.mq2?.voltage) ?? (rawAdc === null ? null : Number((rawAdc / 4095 * 3.3).toFixed(2))),
     ppm: calibrated(p.mq2?.ppm),
-    mq4Raw: reading(p.mq4?.rawAdc),
-    mq4Ppm: calibrated(p.mq4?.ppm),
+    mq4Enabled,
+    mq4Raw: mq4Enabled ? mq4Raw : null,
+    mq4Ppm: mq4Enabled ? mq4Ppm : null,
     ax: reading(p.mpu6050?.accel?.x, p.mpu?.ax, p.ax, p.accelX),
     ay: reading(p.mpu6050?.accel?.y, p.mpu?.ay, p.ay, p.accelY),
     az: reading(p.mpu6050?.accel?.z, p.mpu?.az, p.az, p.accelZ),

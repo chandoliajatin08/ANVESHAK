@@ -209,7 +209,7 @@ function processTelemetry(payload, sourceOverride = 'hardware') {
   const deviceId = payload.device || 'ANVESHAK-ESP32-01';
   const now = new Date().toISOString();
 
-  const { rawAdc, voltage, ppm, mq4Raw, mq4Ppm, ax, ay, az, gx, gy, gz, tempC } = sensorReadings(payload);
+  const { rawAdc, voltage, ppm, mq4Enabled, mq4Raw, mq4Ppm, ax, ay, az, gx, gy, gz, tempC } = sensorReadings(payload);
 
   let roll = payload.mpu6050?.roll !== undefined && !isNaN(Number(payload.mpu6050.roll)) ? Number(payload.mpu6050.roll) : null;
   let pitch = payload.mpu6050?.pitch !== undefined && !isNaN(Number(payload.mpu6050.pitch)) ? Number(payload.mpu6050.pitch) : null;
@@ -247,7 +247,7 @@ function processTelemetry(payload, sourceOverride = 'hardware') {
       calibrated: Boolean(payload.mq2?.calibrated),
     },
     mq4: {
-      enabled: Boolean(payload.mq4?.enabled ?? mq4Raw !== null),
+      enabled: mq4Enabled,
       rawAdc: mq4Raw,
       ppm: mq4Ppm,
       calibrated: Boolean(payload.mq4?.calibrated),

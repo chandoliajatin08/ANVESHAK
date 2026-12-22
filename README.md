@@ -188,6 +188,8 @@ In **History**, select a date range and choose **Export CSV Dataset**. The downl
 
 ### Dashboard diagnostics and sensor availability
 
+For JSON telemetry, `mq4.enabled: false` makes both MQ-4 readings unavailable even if the sender includes numeric placeholders. Without the flag, a valid raw ADC or ppm reading (including zero) enables MQ-4. The LoRa format does not carry this switch.
+
 The Device Diagnostics page reports the ESP32 heartbeat separately from individual sensor telemetry. MQ-2 is marked **DATA RECEIVED** only when a finite raw ADC or ppm value is present; MPU-6050 is marked **DATA RECEIVED** only when all three acceleration axes are present. Missing values are shown as **NO READING**, while display and SOS-button electrical health remain **NOT REPORTED** because the current telemetry packet does not include hardware acknowledgements for those peripherals.
 
 Use **Check Telemetry** to print a software-side summary of the latest packet. This is not an I2C/GPIO probe and cannot certify that a physical sensor or peripheral is functioning. The page displays unavailable values as `--` rather than substituting zeros or example measurements.

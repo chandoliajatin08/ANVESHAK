@@ -24,7 +24,7 @@ const DEFAULT_THRESHOLDS = {
 };
 
 export const parseHardwarePacket = (val) => {
-  const { rawAdc, voltage, ppm, mq4Raw, mq4Ppm, ax, ay, az, gx, gy, gz, tempC } = sensorReadings(val);
+  const { rawAdc, voltage, ppm, mq4Enabled, mq4Raw, mq4Ppm, ax, ay, az, gx, gy, gz, tempC } = sensorReadings(val);
 
   const roll = val.mpu6050?.roll ?? val.mpu?.roll ?? (ax !== null && az !== null ? Math.round(Math.atan2(-ax, az) * (180 / Math.PI)) : 0);
   const pitch = val.mpu6050?.pitch ?? val.mpu?.pitch ?? (ay !== null && ax !== null && az !== null ? Math.round(Math.atan2(ay, Math.sqrt(ax * ax + az * az)) * (180 / Math.PI)) : 0);
@@ -55,7 +55,7 @@ export const parseHardwarePacket = (val) => {
       calibrated: Boolean(val.mq2?.calibrated),
     },
     mq4: {
-      enabled: Boolean(val.mq4?.enabled ?? (mq4Raw !== null)),
+      enabled: mq4Enabled,
       rawAdc: mq4Raw,
       ppm: mq4Ppm,
       calibrated: Boolean(val.mq4?.calibrated),
