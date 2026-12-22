@@ -4,7 +4,7 @@ import {
   Activity,
   Thermometer,
   AlertTriangle,
-  CheckCircle,
+  Info,
   Clock,
   Radio,
   Database,
@@ -91,7 +91,8 @@ export const LiveSensors = () => {
     deviceStatus,
     gasStatus,
     motionStatus,
-    sosActive: Boolean(latestPacket?.sosActive),
+    packet: latestPacket,
+    thresholds,
   });
 
   // Temperature validation: never invent temperature readings
@@ -595,8 +596,8 @@ export const LiveSensors = () => {
 
         {recentAlerts.length === 0 ? (
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-3 text-xs text-slate-700">
-            <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>All parameters within safe operating thresholds. No active safety alerts recorded.</span>
+            <Info className="w-4 h-4 text-slate-500 shrink-0" />
+            <span>No recent alerts recorded.</span>
           </div>
         ) : (
           <div className="space-y-2">

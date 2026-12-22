@@ -1,3 +1,5 @@
+import { gasAlert } from './gasAlert.js';
+
 /**
  * ANVESHAK Telemetry Formatters and Helper Functions
  */
@@ -205,8 +207,10 @@ export const getOverallSystemStatus = ({
   gasStatus,
   motionStatus,
   sosActive,
+  packet,
+  thresholds,
 }) => {
-  if (sosActive) {
+  if (sosActive || packet?.sosActive || packet?.status === 'SOS') {
     return {
       status: 'Critical',
       label: 'Critical: Emergency SOS Triggered',
@@ -214,7 +218,18 @@ export const getOverallSystemStatus = ({
       color: 'red',
     };
   }
-  if (gasStatus?.level === 'critical') {
+  if (packet?.fallDetected || packet?.status === 'FALL') {
+    return {
+      status: 'Critical',
+      label: 'Critical: Fall detected by helmet',
+      level: 'critical',
+      color: 'red',
+    };
+  }
+
+  // Match alert generation. The individual MQ-2 card only describes its raw ADC.
+  const gasLevel = packet && thresholds ? gasAlert(packet, thresholds) : gasStatus?.level;
+  if (gasLevel === 'critical') {
     return {
       status: 'Critical',
       label: 'Critical: Gas & Smoke Threshold Exceeded',
@@ -246,7 +261,7 @@ export const getOverallSystemStatus = ({
       color: 'amber',
     };
   }
-  if (gasStatus?.level === 'warning') {
+  if (gasLevel === 'warning') {
     return {
       status: 'Warning',
       label: 'Warning: Elevated Gas Reading',
@@ -269,6 +284,27 @@ export const getOverallSystemStatus = ({
       level: 'info',
       color: 'cyan',
     };
+  }
+  if (packet) {
+    const accel = packet.mpu6050?.accel;
+    const hasMotion = [accel?.x, accel?.y, accel?.z].every(Number.isFinite);
+    const hasGas = [packet.mq2?.rawAdc, packet.mq4?.rawAdc].some(Number.isFinite);
+    if (!hasGas || !hasMotion) {
+      return {
+        status: 'Partial data',
+        label: 'Incomplete gas or motion readings',
+        level: 'info',
+        color: 'cyan',
+      };
+    }
+    if (gasStatus?.level === 'critical' || gasStatus?.level === 'warning') {
+      return {
+        status: 'Check readings',
+        label: 'No active helmet alert. Check the elevated raw MQ-2 reading.',
+        level: 'info',
+        color: 'cyan',
+      };
+    }
   }
   return {
     status: 'Normal',
