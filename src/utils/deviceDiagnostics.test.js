@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getDeviceDiagnostics } from './deviceDiagnostics.js';
+import { getDeviceDiagnostics, wifiSignal } from './deviceDiagnostics.js';
 
 const online = { status: 'Device Online' };
 
@@ -57,4 +57,11 @@ test('does not present stale packet values as live sensor data while offline', (
   assert.equal(result.device, 'DEVICE NOT ONLINE');
   assert.equal(result.gas, 'DEVICE NOT ONLINE');
   assert.equal(result.motion, 'DEVICE NOT ONLINE');
+});
+
+test('cached Wi-Fi quality disappears offline and returns with connectivity', () => {
+  assert.equal(wifiSignal(-55, true).quality, 'Excellent');
+  assert.deepEqual(wifiSignal(-55, false), { value: '--', quality: 'Not reported' });
+  assert.equal(wifiSignal(null, true).quality, 'Not reported');
+  assert.deepEqual(wifiSignal(-70, true), { value: '-70 dBm', quality: 'Good' });
 });

@@ -4,7 +4,7 @@
 Include a synthetic input and expected output when applicable.
 
 ## Verification
-- [ ] Ran `node --test backend/telemetry.test.js`
+- [ ] Ran `node --test backend/*.test.js src/utils/*.test.js`
 - [ ] Listed any untested hardware or dashboard changes
 - [ ] Checked for credentials and identifying data
 

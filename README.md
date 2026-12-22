@@ -5,7 +5,11 @@
 [![Backend](https://img.shields.io/badge/Backend-Node.js%20%7C%20Express%20%7C%20SerialPort-green)](https://nodejs.org/)
 [![Hardware](https://img.shields.io/badge/Hardware-ESP32%20%7C%20LoRa%20%7C%20MQ--2%20%7C%20MQ--4%20%7C%20MPU6050-red)](https://espressif.com/)
 
-**ANVESHAK** (Sanskrit for *"explorer / investigator"*) is a wearable smart helmet for underground miners. It detects gas, falls and SOS on the helmet itself, warns the miner instantly, and sends alerts to the rescue team over **LoRa radio — no mobile network or internet needed underground**. On the rescue team's laptop, an **AI risk engine** predicts rising gas danger and ranks each miner by risk, so rescuers know who to reach first.
+**ANVESHAK** is an open-source student prototype for studying helmet telemetry. It combines an ESP32, gas and motion sensors, a LoRa gateway and a dashboard that explains how software scores simulated or reported events.
+
+**[Open the interactive telemetry demo](https://anveshak-lab.kazuya-kun-0873.chatgpt.site)** · [Give feedback](https://github.com/chandoliajatin08/ANVESHAK/issues/new?template=demo-feedback.md) · [Release readiness](#release-readiness)
+
+Try **Sensor switch** at 39 and 40 seconds. The first MQ-4 sample starts a new history. Next, try **Blank ppm** at 40 seconds. The raw reading remains visible. The demo replays synthetic data without connecting to a device. **Give feedback** opens a public GitHub issue draft with your scenario and time. Review it before posting.
 
 Built by **Team Project X** (Vivekananda Global University) for the problem statement *"AI-Powered Underground Mine Safety, Monitoring and Rescue System"* (theme: Smart Automation).
 
@@ -19,7 +23,7 @@ From the repository root with Node.js 22 or 24, run these commands offline. They
 
 ```sh
 node backend/test-ai.js
-node --test backend/telemetry.test.js
+node --test backend/*.test.js src/utils/*.test.js
 ```
 
 | Demo input | Expected output |
@@ -76,7 +80,7 @@ Runs on every packet:
 3. **Fall confidence** — the helmet confirms falls itself (free fall → impact → lying still + tilted). The engine scores how strongly each impact matches a real fall using the features the helmet sends (peak g, free-fall minimum, tilt, stillness).
 4. **Explainable miner risk score (0–100)** — gas level (up to 40), gas trend/spike (up to 15), fall (30), no movement after a fall (20) or for a long time (10). **SOS sets the score to 100.** Every point comes with a reason shown on the dashboard.
 
-Each helmet has separate 60-second histories for MQ-4 methane (ppm), MQ-2 combustible gas (ppm) and the maximum raw ADC reading. Only the selected measurement updates its history. When the measurement changes, the engine uses any matching samples still in the window. It reports `learning` until at least 8 samples span 15 seconds. The current gas level still contributes to the score during learning.
+Each helmet has separate 60-second histories for MQ-4 methane (ppm), MQ-2 combustible gas (ppm) and each sensor’s raw ADC readings. In raw mode the higher reading is selected (MQ-2 wins ties). Only the selected measurement updates its history. When the measurement changes, the engine uses any matching samples still in the window. It reports `learning` until at least 8 samples span 15 seconds. The current gas level still contributes to the score during learning.
 
 Run `node --test backend/gas-history.test.js` from the repository root with Node.js 22 or 24 to check metric changes and history expiry. These tests use synthetic readings and require no npm install.
 
@@ -187,6 +191,17 @@ The status helper has offline unit tests:
 ```bash
 node --test src/utils/deviceDiagnostics.test.js
 ```
+
+## Release readiness
+
+The software tests use simulated input. The project is still a bench prototype. For a stable release, record the following checks against the same candidate commit.
+
+- [ ] Build both ESP32 sketches and document the board package and library versions.
+- [ ] Verify SOS activation and cancellation, fall-event replay with a test fixture, and local alerts on the bench.
+- [ ] Record calibration status and compare missing, zero and valid sensor readings end to end.
+- [ ] Confirm USB and LoRa ingestion, link loss, reconnect and recovery on the actual boards.
+
+Provide the commit, setup, expected result, actual result and a sanitized log for each check. Keep any failures visible. A software release does not certify the helmet for mine use.
 
 ## Project Status
 

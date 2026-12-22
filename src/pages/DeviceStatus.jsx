@@ -10,7 +10,7 @@ import { Badge } from '../components/common/Badge';
 import { StatusIndicator } from '../components/common/StatusIndicator';
 import { Esp32BoardPinout } from '../components/visualizers/Esp32BoardPinout';
 import { formatTimestamp } from '../utils/formatters';
-import { getDeviceDiagnostics } from '../utils/deviceDiagnostics';
+import { getDeviceDiagnostics, wifiSignal } from '../utils/deviceDiagnostics';
 
 export const DeviceStatus = () => {
   const { latestPacket, deviceStatus } = useTelemetry();
@@ -38,16 +38,8 @@ export const DeviceStatus = () => {
     ]);
   };
 
-  const getRssiQuality = (rssi) => {
-    if (typeof rssi !== 'number' || !Number.isFinite(rssi)) return { label: 'Not reported', color: 'slate' };
-    if (rssi >= -60) return { label: 'Excellent', color: 'emerald' };
-    if (rssi >= -75) return { label: 'Good', color: 'cyan' };
-    return { label: 'Fair / Weak', color: 'amber' };
-  };
-
-  const rssiQuality = getRssiQuality(esp32?.rssi);
+  const wifi = wifiSignal(esp32?.rssi, isOnline);
   const hasChipTemp = typeof esp32?.chipTemp === 'number' && Number.isFinite(esp32.chipTemp);
-  const hasRssi = typeof esp32?.rssi === 'number' && Number.isFinite(esp32.rssi);
   const hasFreeHeap = typeof esp32?.freeHeap === 'number' && Number.isFinite(esp32.freeHeap);
   const hasUptime = typeof esp32?.uptimeSeconds === 'number' && Number.isFinite(esp32.uptimeSeconds);
   const diagnosticState = getDeviceDiagnostics(latestPacket, devStatus);
@@ -128,9 +120,9 @@ export const DeviceStatus = () => {
           <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
             <span className="text-slate-500 block text-[10px]">WIFI RSSI STRENGTH</span>
             <span className="text-base font-bold text-emerald-700">
-              {isOnline && hasRssi ? `${esp32.rssi} dBm` : '--'}
+              {wifi.value}
             </span>
-            <span className="text-[10px] text-slate-500 block mt-0.5">{rssiQuality.label} • 2.4GHz</span>
+            <span className="text-[10px] text-slate-500 block mt-0.5">{wifi.quality}</span>
           </div>
           <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
             <span className="text-slate-500 block text-[10px]">FREE HEAP SRAM</span>
