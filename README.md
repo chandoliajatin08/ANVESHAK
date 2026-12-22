@@ -192,6 +192,12 @@ The Device Diagnostics page reports the ESP32 heartbeat separately from individu
 
 Use **Check Telemetry** to print a software-side summary of the latest packet. This is not an I2C/GPIO probe and cannot certify that a physical sensor or peripheral is functioning. The page displays unavailable values as `--` rather than substituting zeros or example measurements.
 
+The Motion Sensor card needs three finite axes for total acceleration. Zero is a measurement. Missing axes leave gaps in the live chart and hide the orientation preview. If the available components alone reach the existing impact threshold, the alert describes a lower bound.
+
+| Incomplete vector in older builds | Same packet with Y missing |
+| --- | --- |
+| ![Incorrect one g magnitude](docs/accel-before.png) | ![Missing total and available individual axes](docs/accel-after.png) |
+
 The status helper has offline unit tests:
 
 ```bash

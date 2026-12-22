@@ -237,14 +237,16 @@ export const TelemetryProvider = ({ children }) => {
 
     // 3. Motion / Shock Check
     const { accel, roll, pitch } = packet.mpu6050;
-    if (accel && accel.x !== null) {
+    if (accel && [accel.x, accel.y, accel.z].some(Number.isFinite)) {
       const gForce = calculateGForce(accel.x, accel.y, accel.z);
-      if (gForce >= thresholds.fallGForce) {
+      // Partial axes can prove a lower bound, never an exact magnitude.
+      const minimum = gForce ?? Math.hypot(...[accel.x, accel.y, accel.z].filter(Number.isFinite));
+      if (minimum >= thresholds.fallGForce) {
         newAlerts.push({
           id: `shock_${Date.now()}`,
           type: 'HIGH_G_SHOCK',
           title: 'IMPACT DETECTED',
-          message: `MPU-6050 registered ${gForce.toFixed(2)}g. The helmet checks for stillness before confirming a fall.`,
+          message: `MPU-6050 registered ${gForce === null ? 'at least ' : ''}${minimum.toFixed(2)}g. The helmet checks for stillness before confirming a fall.`,
           timestamp,
           severity: 'warning',
           acknowledged: false,

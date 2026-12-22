@@ -2,8 +2,15 @@ import React from 'react';
 import { Compass } from 'lucide-react';
 import { calculateGForce } from '../../utils/formatters';
 
-export const OrientationCube = ({ roll = 0, pitch = 0, accel = { x: 0, y: 0, z: 1 } }) => {
-  const gForce = calculateGForce(accel.x || 0, accel.y || 0, accel.z || 0);
+export const OrientationCube = ({ roll = 0, pitch = 0, accel }) => {
+  const gForce = calculateGForce(accel?.x, accel?.y, accel?.z);
+  if (gForce === null) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
+        Waiting for all three acceleration axes.
+      </div>
+    );
+  }
 
   // Clamp visual angles to prevent dizzy spinning
   const displayRoll = Math.max(-90, Math.min(90, roll || 0));

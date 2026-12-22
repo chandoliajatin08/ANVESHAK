@@ -76,9 +76,9 @@ export const LiveSensors = () => {
   );
 
   const gForce = calculateGForce(
-    mpu?.accel?.x || 0,
-    mpu?.accel?.y || 0,
-    mpu?.accel?.z || 1
+    mpu?.accel?.x,
+    mpu?.accel?.y,
+    mpu?.accel?.z
   );
 
   const motionStatus = getMotionStatus(
@@ -102,9 +102,9 @@ export const LiveSensors = () => {
   const chartData = historyBuffer.map((item) => ({
     time: formatTimestamp(item.timestamp),
     gasAdc: item.mq2?.rawAdc ?? 0,
-    accelX: item.mpu6050?.accel?.x ?? 0,
-    accelY: item.mpu6050?.accel?.y ?? 0,
-    accelZ: item.mpu6050?.accel?.z ?? 1,
+    accelX: item.mpu6050?.accel?.x ?? null,
+    accelY: item.mpu6050?.accel?.y ?? null,
+    accelZ: item.mpu6050?.accel?.z ?? null,
   }));
 
   // Handle manual test packet writing
@@ -413,7 +413,7 @@ export const LiveSensors = () => {
               <div className="flex justify-between items-center text-xs font-mono">
                 <span className="text-slate-500">Total Acceleration:</span>
                 <span className="text-base font-bold text-slate-900">
-                  {mpu?.accel?.x !== undefined && mpu?.accel?.x !== null ? `${gForce.toFixed(2)} g` : '-- g'}
+                  {gForce !== null ? `${gForce.toFixed(2)} g` : '-- g'}
                 </span>
               </div>
 
@@ -452,7 +452,7 @@ export const LiveSensors = () => {
               <div className="flex justify-between text-slate-500 text-[11px] pt-1 border-t border-slate-200">
                 <span>Spatial Attitude:</span>
                 <span className="text-cyan-700 font-semibold">
-                  {mpu?.roll !== undefined && mpu?.roll !== null
+                  {gForce !== null && mpu?.roll !== undefined && mpu?.roll !== null
                     ? `Roll: ${mpu.roll ?? 0}°  Pitch: ${mpu.pitch ?? 0}°`
                     : '--'}
                 </span>

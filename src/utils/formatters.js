@@ -58,6 +58,7 @@ export const formatDateTime = (dateOrStr) => {
 };
 
 export const calculateGForce = (ax, ay, az) => {
+  if (![ax, ay, az].every(Number.isFinite)) return null;
   return Math.sqrt(ax * ax + ay * ay + az * az);
 };
 
