@@ -74,3 +74,46 @@ test('a sudden jump after a stable baseline sets the spike flag', t => {
   }
   assert.equal(analysePacket(packet(900)).gas.spike, true);
 });
+
+test('simulated gas samples cannot create a spike on the first live packet', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1700000000000 });
+  for (let i = 0; i < 20; i++) {
+    analysePacket({ ...packet(400), isSimulated: true });
+    t.mock.timers.tick(1000);
+  }
+
+  const live = analysePacket({ ...packet(900), isSimulated: false });
+  assert.deepEqual(live, analysePacket(packet(900, 'B')));
+  assert.equal(live.gas.samples, 1);
+  assert.equal(live.gas.spike, false);
+  assert.equal(live.gas.timeToDangerSec, null);
+
+  const simulated = analysePacket({ ...packet(900), isSimulated: true });
+  assert.equal(simulated.gas.samples, 21);
+  assert.equal(simulated.gas.spike, true);
+});
+
+test('simulated movement and impacts leave live stillness and impact history intact', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1700000000000 });
+  analysePacket(packet(400));
+  t.mock.timers.tick(12000);
+  const simulated = analysePacket({
+    ...packet(400),
+    isSimulated: true,
+    mpu6050: { accel: { x: 2, y: 0, z: 0 } },
+    fallEvent: { id: 1, peakG: 4, minG: 0, tiltDeg: 90, stillRatio: 1 },
+  });
+  assert.equal(simulated.fall.lastImpactScore, 1);
+  const live = analysePacket({ ...packet(400), isSimulated: false });
+  assert.equal(live.stillSeconds, 12);
+  assert.equal(live.fall.lastImpactScore, null);
+});
+
+test('reset clears both live and simulated histories for the same device', () => {
+  const simulated = { ...packet(400), isSimulated: true };
+  analysePacket(packet(400));
+  analysePacket(simulated);
+  resetAiState();
+  assert.equal(analysePacket(simulated).gas.samples, 1);
+  assert.equal(analysePacket(packet(400)).gas.samples, 1);
+});

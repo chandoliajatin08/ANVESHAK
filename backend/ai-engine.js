@@ -25,12 +25,14 @@ const MIN_POINTS = 8;              // need at least this many readings
 const MIN_SPAN_MS = 15_000;        // and at least 15 s of history
 const PREDICT_WARN_SEC = 300;      // warn if danger is predicted within 5 min
 
-const deviceState = new Map();
+const liveState = new Map();
+const simulatedState = new Map();
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const round = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v) ? null : Number(v.toFixed(d)));
 
-function getState(deviceId) {
+function getState(deviceId, isSimulated) {
+  const deviceState = isSimulated ? simulatedState : liveState;
   if (!deviceState.has(deviceId)) {
     deviceState.set(deviceId, { gasByMetric: new Map(), lastMoveAt: Date.now(), lastFallScore: null });
   }
@@ -142,7 +144,7 @@ function scoreFall(ev) {
  */
 export function analysePacket(packet) {
   const now = Date.now();
-  const state = getState(packet.device || 'unknown');
+  const state = getState(packet.device || 'unknown', packet.isSimulated);
 
   // Movement / stillness tracking (from the latest accel + gyro sample)
   const a = packet.mpu6050?.accel || {};
@@ -207,5 +209,6 @@ export function analysePacket(packet) {
 }
 
 export function resetAiState() {
-  deviceState.clear();
+  liveState.clear();
+  simulatedState.clear();
 }
