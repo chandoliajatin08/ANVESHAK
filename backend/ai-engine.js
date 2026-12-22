@@ -49,7 +49,7 @@ function selectGasMetric(packet) {
     return { name: 'Combustible gas (MQ-2)', unit: 'ppm', value: mq2.ppm, warning: 300, danger: 1000 };
   }
   const raw = Math.max(mq2.rawAdc ?? 0, mq4.rawAdc ?? 0);
-  if (mq2.rawAdc === null && mq4.rawAdc === null) return null;
+  if (mq2.rawAdc == null && mq4.rawAdc == null) return null;
   return { name: 'Gas (raw ADC, uncalibrated)', unit: 'ADC', value: raw, warning: 800, danger: 1000 };
 }
 
@@ -173,6 +173,7 @@ export function analysePacket(packet) {
     score += trendPts;
   }
 
+  if (!gas) reasons.push('Gas readings unavailable');
   if (fall.detected) { score += 30; reasons.push('Fall detected by helmet (+30)'); }
   if (fall.detected && stillSeconds > 10) { score += 20; reasons.push(`No movement for ${stillSeconds}s after fall (+20)`); }
   else if (!fall.detected && stillSeconds > 120) { score += 10; reasons.push(`No movement for ${stillSeconds}s (+10)`); }

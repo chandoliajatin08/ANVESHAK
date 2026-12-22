@@ -7,6 +7,7 @@
 export const LORA_PREFIX = '[ANVESHAK_LORA]';
 
 const num = (v) => {
+  if (typeof v !== 'string' || !v.trim()) return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 };
@@ -16,7 +17,7 @@ const ppmOrNull = (v) => {
 };
 
 export function parseLoraLine(line) {
-  if (!line.startsWith(LORA_PREFIX)) return null;
+  if (typeof line !== 'string' || !line.startsWith(LORA_PREFIX)) return null;
   const [csv, rssi, snr] = line.slice(LORA_PREFIX.length).split('|');
   const f = (csv || '').split(',');
   if (f[0] !== 'ANV' || f.length < 25) return null;
