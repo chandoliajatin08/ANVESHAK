@@ -56,7 +56,11 @@ Runs on every packet:
 3. **Fall confidence** — the helmet confirms falls itself (free fall → impact → lying still + tilted). The engine scores how strongly each impact matches a real fall using the features the helmet sends (peak g, free-fall minimum, tilt, stillness).
 4. **Explainable miner risk score (0–100)** — gas level (up to 40), gas trend/spike (up to 15), fall (30), no movement after a fall (20) or for a long time (10). **SOS sets the score to 100.** Every point comes with a reason shown on the dashboard.
 
-Test it without hardware:
+Each helmet has separate 60-second histories for MQ-4 methane (ppm), MQ-2 combustible gas (ppm) and the maximum raw ADC reading. Only the selected measurement updates its history. When the measurement changes, the engine uses any matching samples still in the window. It reports `learning` until at least 8 samples span 15 seconds. The current gas level still contributes to the score during learning.
+
+Run `node --test backend/gas-history.test.js` from the repository root with Node.js 22 or 24 to check metric changes and history expiry. These tests use synthetic readings and require no npm install.
+
+To see example risk scores without hardware, run the demo.
 
 ```bash
 cd backend
