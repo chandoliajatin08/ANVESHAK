@@ -29,7 +29,7 @@ node --test backend/*.test.js src/utils/*.test.js
 | Demo input | Expected output |
 | --- | --- |
 | Raw ADC increases from 500 to 740 in 60 seconds | Rising trend, 240 ADC/min |
-| Sudden jump after stable samples | Spike flag set |
+| Sudden jump after stable samples | Spike flag set. If the forecast already contributes 15 points, the spike adds no extra points. |
 | Simulated SOS | 100, CRITICAL |
 | Gateway sample | Sequence 42, RSSI −71, SNR 8.2 |
 

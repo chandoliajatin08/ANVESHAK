@@ -182,7 +182,13 @@ export function analysePacket(packet) {
       trendPts = gas.timeToDangerSec < 120 ? 15 : gas.timeToDangerSec < 300 ? 10 : 5;
       reasons.push(`Gas rising, danger predicted in ~${Math.max(1, Math.round(gas.timeToDangerSec / 60))} min (+${trendPts})`);
     }
-    if (gas.spike) { trendPts = Math.min(15, trendPts + 5); reasons.push('Sudden gas spike detected (+5)'); }
+    if (gas.spike) {
+      const spikePts = Math.min(5, 15 - trendPts);
+      trendPts += spikePts;
+      reasons.push(spikePts > 0
+        ? `Sudden gas spike detected (+${spikePts})`
+        : 'Sudden gas spike detected (trend points already at maximum)');
+    }
     score += trendPts;
   }
 
