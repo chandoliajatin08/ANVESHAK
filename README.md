@@ -182,6 +182,8 @@ npm run dev
 
 Open `http://localhost:5173`.
 
+In **History**, select a date range and choose **Export CSV Dataset**. The download includes all loaded records in that range, across pages. The table search only filters the on-screen list. The UTF-8 file keeps the original 12 columns and preserves alert text such as `Zone #3, check "A"`. Use a CSV reader that supports quoted fields because one alert can span multiple lines.
+
 ---
 
 ### Dashboard diagnostics and sensor availability

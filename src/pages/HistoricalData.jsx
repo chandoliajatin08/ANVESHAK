@@ -29,6 +29,7 @@ import {
   off,
 } from '../services/firebase';
 import { useAuth } from '../context/AuthContext';
+import { createHistoryCsvUrl } from '../utils/historyCsv';
 import {
   formatADC,
   formatDateTime,
@@ -254,47 +255,18 @@ export const HistoricalData = () => {
 
   // CSV Export
   const exportToCSV = () => {
-    const headers = [
-      'Timestamp',
-      'MQ2_ADC',
-      'MQ2_PPM',
-      'Accel_X',
-      'Accel_Y',
-      'Accel_Z',
-      'G_Force',
-      'Gyro_X',
-      'Gyro_Y',
-      'Gyro_Z',
-      'Temp_C',
-      'Alert_Event',
-    ];
-
-    const rows = logs.map((l) => [
-      l.timestamp,
-      l.mq2?.rawAdc !== null && l.mq2?.rawAdc !== undefined ? l.mq2.rawAdc : '',
-      l.mq2?.ppm !== null && l.mq2?.ppm !== undefined ? l.mq2.ppm : '',
-      l.mpu6050?.accel?.x !== null && l.mpu6050?.accel?.x !== undefined ? l.mpu6050.accel.x : '',
-      l.mpu6050?.accel?.y !== null && l.mpu6050?.accel?.y !== undefined ? l.mpu6050.accel.y : '',
-      l.mpu6050?.accel?.z !== null && l.mpu6050?.accel?.z !== undefined ? l.mpu6050.accel.z : '',
-      l.mpu6050?.gForce !== null && l.mpu6050?.gForce !== undefined ? l.mpu6050.gForce : '',
-      l.mpu6050?.gyro?.x !== null && l.mpu6050?.gyro?.x !== undefined ? l.mpu6050.gyro.x : '',
-      l.mpu6050?.gyro?.y !== null && l.mpu6050?.gyro?.y !== undefined ? l.mpu6050.gyro.y : '',
-      l.mpu6050?.gyro?.z !== null && l.mpu6050?.gyro?.z !== undefined ? l.mpu6050.gyro.z : '',
-      l.mpu6050?.tempC !== null && l.mpu6050?.tempC !== undefined ? l.mpu6050.tempC : '',
-      l.alert ? (l.alert.message || l.alert.type || 'ALERT').replace(/,/g, ';') : 'NONE',
-    ]);
-
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-
-    const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `ANVESHAK_Telemetry_${startDate}_to_${endDate}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+    const url = createHistoryCsvUrl(logs);
+    try {
+      link.href = url;
+      link.download = `ANVESHAK_Telemetry_${startDate}_to_${endDate}.csv`;
+      document.body.appendChild(link);
+      link.click();
+    } finally {
+      link.remove();
+      // Let the browser start the download before releasing its URL.
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
   };
 
   return (
