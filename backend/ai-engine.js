@@ -30,7 +30,7 @@ const round = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v) ? 
 
 function getState(deviceId) {
   if (!deviceState.has(deviceId)) {
-    deviceState.set(deviceId, { gas: [], lastMoveAt: Date.now(), lastFallEventId: null, lastFallScore: null });
+    deviceState.set(deviceId, { gasByMetric: new Map(), lastMoveAt: Date.now(), lastFallEventId: null, lastFallScore: null });
   }
   return deviceState.get(deviceId);
 }
@@ -69,10 +69,13 @@ function linearSlope(points) {
 
 function analyseGas(state, metric, now) {
   if (!metric) return null;
-  state.gas.push({ t: now, v: metric.value });
-  while (state.gas.length && now - state.gas[0].t > WINDOW_MS) state.gas.shift();
+  // MQ-2 and MQ-4 measure different gases even when both report ppm.
+  const histories = state.gasByMetric;
+  if (!histories.has(metric.name)) histories.set(metric.name, []);
+  const pts = histories.get(metric.name);
+  pts.push({ t: now, v: metric.value });
+  while (pts.length && now - pts[0].t > WINDOW_MS) pts.shift();
 
-  const pts = state.gas;
   const span = pts.length ? now - pts[0].t : 0;
   const result = {
     metric: metric.name,
