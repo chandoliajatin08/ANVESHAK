@@ -11,6 +11,26 @@ Built by **Team Project X** (Vivekananda Global University) for the problem stat
 
 ---
 
+## Try the prototype in one minute
+
+> **Student prototype for bench experiments only.** Scores describe the software model. A low score does not establish safe conditions. Missing gas readings appear as unavailable. See the [safety disclaimer](#safety-disclaimer).
+
+From the repository root with Node.js 22 or 24, run these commands offline. They use synthetic packets and need no npm install, radio, credentials or server.
+
+```sh
+node backend/test-ai.js
+node --test backend/telemetry.test.js
+```
+
+| Demo input | Expected output |
+| --- | --- |
+| Raw ADC increases from 500 to 740 in 60 seconds | Rising trend, 240 ADC/min |
+| Sudden jump after stable samples | Spike flag set |
+| Simulated SOS | 100, CRITICAL |
+| Gateway sample | Sequence 42, RSSI −71, SNR 8.2 |
+
+The first command prints examples. The second fails on regressions. For a first contribution, see [how to reproduce a packet problem](CONTRIBUTING.md).
+
 ## Problem
 
 Underground miners face gas leaks, falls and roof collapses, and with no network underground, rescue teams often learn too late. In 2024, Indian coal mines recorded **38 fatal accidents** (DGMS Annual Report 2024, provisional). Fixed gas monitors don't move with the miner, simple wearable alarms only warn the person wearing them, and radio links fail through rock.
@@ -60,8 +80,8 @@ Test it without hardware:
 
 ```bash
 cd backend
-npm install
 npm run test:ai
+npm test
 ```
 
 **Planned:** a trained ML fall classifier (Random Forest on recorded MPU6050 data: falls vs sitting, bending, walking, dropping the helmet), compared against the current rule-based detection.
