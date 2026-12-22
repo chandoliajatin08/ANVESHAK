@@ -173,6 +173,8 @@ The backend runs on `http://localhost:5000` (`/api/stream`, `/api/latest`, `/api
 
 **No LoRa? Use the cable:** plug the helmet into the laptop instead of the gateway. The helmet also prints its full data as `[ANVESHAK_DATA]{json}` on USB, so the dashboard works the same way.
 
+For older text-only USB senders, a Temperature or MPU Temperature line ends each frame. If the temperature is blank or unreadable, the server keeps the other readings from that frame and reports the temperature as unavailable. It drops completely empty frames.
+
 ### 4. Dashboard
 
 ```bash
