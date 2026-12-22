@@ -33,6 +33,7 @@ export const Header = ({ onToggleMobileMenu }) => {
             onClick={onToggleMobileMenu}
             className="lg:hidden p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
             aria-label="Open navigation menu"
+            aria-haspopup="dialog"
           >
             <Menu className="w-5 h-5" />
           </button>

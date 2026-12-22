@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { X, Activity } from 'lucide-react';
 import { NAV_ITEMS } from './navConfig';
 import { useTelemetry } from '../../context/TelemetryContext';
@@ -7,18 +7,46 @@ export const MobileNav = ({ isOpen, onClose, activePage, onSelectPage }) => {
   const { alerts } = useTelemetry();
   const unacknowledgedCount = alerts.filter((a) => !a.acknowledged).length;
 
+  const dialogRef = useRef(null);
+  const closeRef = useRef(null);
+
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    const dialog = dialogRef.current;
+    const opener = document.activeElement;
+    dialog.showModal();
+    closeRef.current.focus();
+    return () => {
+      dialog.close();
+      opener?.focus();
+    };
+  }, [isOpen]);
+
+  // A hidden modal would leave the desktop dashboard inert after resizing.
+  useEffect(() => {
+    if (!isOpen) return;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const closeOnDesktop = () => {
+      if (desktop.matches) onClose();
+    };
+    closeOnDesktop();
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 lg:hidden">
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity"
-        onClick={onClose}
-      />
-
-      {/* Drawer */}
-      <aside className="fixed inset-y-0 left-0 w-72 bg-white border-r border-slate-200 p-5 flex flex-col justify-between shadow-2xl z-10" aria-label="Mobile navigation drawer">
+    <dialog
+      ref={dialogRef}
+      aria-label="Mobile navigation drawer"
+      className="fixed inset-0 m-0 h-dvh w-full max-h-none max-w-none bg-transparent p-0 backdrop:bg-slate-900/40 backdrop:backdrop-blur-sm"
+      onCancel={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <aside className="h-full w-72 max-w-full overflow-y-auto overscroll-contain bg-white border-r border-slate-200 p-5 flex flex-col justify-between shadow-2xl">
         <div>
           {/* Drawer Header */}
           <div className="flex items-center justify-between pb-4 border-b border-slate-200 mb-4">
@@ -29,6 +57,7 @@ export const MobileNav = ({ isOpen, onClose, activePage, onSelectPage }) => {
               <span className="font-bold text-lg text-slate-900">ANVESHAK</span>
             </div>
             <button
+              ref={closeRef}
               onClick={onClose}
               className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
               aria-label="Close navigation menu"
@@ -46,6 +75,7 @@ export const MobileNav = ({ isOpen, onClose, activePage, onSelectPage }) => {
               return (
                 <button
                   key={item.id}
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => {
                     onSelectPage(item.id);
                     onClose();
@@ -76,6 +106,6 @@ export const MobileNav = ({ isOpen, onClose, activePage, onSelectPage }) => {
           ANVESHAK Safety Monitoring System
         </div>
       </aside>
-    </div>
+    </dialog>
   );
 };
