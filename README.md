@@ -84,7 +84,9 @@ Each helmet has separate 60-second histories for MQ-4 methane (ppm), MQ-2 combus
 
 Fall confidence requires a positive integer impact ID and finite values for `peakG`, `minG`, `tiltDeg` and `stillRatio`. A blank minimum leaves confidence unavailable (`null`). A measured zero is valid. A complete repeat of the same impact can supply the missing data. Without an impact ID, the previous score may appear as `lastImpactScore` only. The helmet's fall flag and SOS still count toward risk when confidence is unavailable.
 
-Run `node --test backend/gas-history.test.js backend/fall-confidence.test.js` from the repository root with Node.js 22 or 24 to check metric changes, history expiry and incomplete impact reports. These tests use synthetic readings and require no npm install.
+The backend keeps separate risk histories for live and simulated packets, even when they share a device ID. Mark test inputs with `isSimulated: true`, `isTestPacket: true` or `source: "test-packet"`. Each stream tracks its own gas trends, time since movement and last impact score. Unmarked packets use the live history. Test packets can still appear in the dashboard and history feed.
+
+Run `node --test backend/gas-history.test.js backend/fall-confidence.test.js backend/telemetry.test.js` from the repository root with Node.js 22 or 24 to check metric changes, history expiry, incomplete impact reports and simulated packet isolation. These tests use synthetic readings and require no npm install.
 
 To see example risk scores without hardware, run the demo.
 
