@@ -31,6 +31,7 @@ import path from 'path';
 import { SerialPort } from 'serialport';
 import { ReadlineParser } from '@serialport/parser-readline';
 import { analysePacket } from './ai-engine.js';
+import { buildLoraInfo } from './lora-link.js';
 import { parseLoraLine, LORA_PREFIX } from './lora-parser.js';
 
 // Initialize Firebase Admin SDK
@@ -165,39 +166,6 @@ app.get('/api/latest', (req, res) => {
 app.get('/api/history', (req, res) => {
   res.json(recentHistory);
 });
-
-/**
- * LoRa link information for the dashboard.
- * "status" is true only when this packet actually arrived over LoRa.
- * Packet loss is counted from gaps in the LoRa sequence numbers.
- */
-const loraLinkStats = new Map();
-function buildLoraInfo(deviceId, payload, source) {
-  const viaLora = source === 'lora';
-  let stats = loraLinkStats.get(deviceId);
-  if (!stats) {
-    stats = { lastSeq: null, received: 0, missed: 0, lastAt: null };
-    loraLinkStats.set(deviceId, stats);
-  }
-  if (viaLora && payload.seq !== undefined && payload.seq !== null) {
-    const s = Number(payload.seq);
-    if (stats.lastSeq !== null && s > stats.lastSeq + 1) stats.missed += s - stats.lastSeq - 1;
-    if (stats.lastSeq !== null && s < stats.lastSeq) { stats.received = 0; stats.missed = 0; } // helmet restarted
-    stats.lastSeq = s;
-    stats.received += 1;
-    stats.lastAt = Date.now();
-  }
-  const total = stats.received + stats.missed;
-  return {
-    status: viaLora,                                           // link active for this packet
-    moduleReady: Boolean(payload.lora?.moduleReady ?? payload.lora?.status ?? false),
-    rssi: viaLora ? payload.lora?.rssi ?? null : null,
-    snr: viaLora ? payload.lora?.snr ?? null : null,
-    packetsReceived: stats.received,
-    packetLossPct: total > 0 ? Number(((stats.missed / total) * 100).toFixed(1)) : null,
-    lastLoraPacketAt: stats.lastAt ? new Date(stats.lastAt).toISOString() : null,
-  };
-}
 
 /**
  * Shared Real-time Telemetry Ingestion Engine

@@ -139,7 +139,7 @@ The **gateway** uses the same LoRa pins (and an optional OLED on GPIO 21/22) and
 ANV,device,loraSeq,status,sos,fall,mq2Adc,mq2Ppm,mq4Adc,mq4Ppm,ax,ay,az,gx,gy,gz,devTemp,roll,pitch,impactId,peakG,minG,peakGyro,tilt,still
 ```
 
-The gateway forwards it as `[ANVESHAK_LORA]<packet>|<RSSI>|<SNR>`. The dashboard uses the LoRa sequence number to show packet loss.
+The gateway forwards it as `[ANVESHAK_LORA]<packet>|<RSSI>|<SNR>`. The dashboard estimates packet loss from gaps in each helmet’s LoRa sequence. A repeat of the latest sequence leaves the counts unchanged. Missing, fractional and out-of-range counters do not affect loss estimates. A lower valid counter starts a new session, so the estimate cannot distinguish late delivery from a restart.
 
 ---
 
