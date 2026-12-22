@@ -42,6 +42,7 @@ import {
   getMotionStatus,
   getOverallSystemStatus,
 } from '../utils/formatters';
+import { asTestPacket } from '../utils/testPacket';
 import { writeTestTelemetryPacket } from '../services/firebase';
 
 export const LiveSensors = () => {
@@ -117,7 +118,7 @@ export const LiveSensors = () => {
           'Content-Type': 'application/json',
           'X-Device-Key': 'anveshak_sec_key_esp32_01',
         },
-        body: JSON.stringify({
+        body: JSON.stringify(asTestPacket({
           device: 'ANVESHAK-ESP32-01',
           mq2: { rawAdc: 680, voltage: 0.55 },
           mpu6050: {
@@ -135,7 +136,7 @@ export const LiveSensors = () => {
           },
           lora: { status: true },
           sosActive: false,
-        }),
+        })),
       });
 
       if (!res.ok) {
@@ -685,7 +686,7 @@ export const LiveSensors = () => {
             </div>
 
             {/* Hardware Pinout & Bus Matrix */}
-            <Esp32BoardPinout esp32={latestPacket?.esp32} isSimulated={false} />
+            <Esp32BoardPinout esp32={latestPacket?.esp32} isSimulated={latestPacket?.isSimulated} />
 
             {/* Manual Test Frame Dispatcher */}
             <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">

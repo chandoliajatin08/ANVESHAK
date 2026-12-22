@@ -145,7 +145,7 @@ export const DeviceStatus = () => {
       </div>
 
       {/* Hardware Pinout Visualizer */}
-      <Esp32BoardPinout esp32={esp32} isSimulated={false} />
+      <Esp32BoardPinout esp32={esp32} isSimulated={latestPacket?.isSimulated} />
 
       {/* Peripheral Diagnostic Table & Diagnostic Terminal */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

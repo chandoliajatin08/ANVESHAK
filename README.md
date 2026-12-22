@@ -198,6 +198,14 @@ The status helper has offline unit tests:
 node --test src/utils/deviceDiagnostics.test.js
 ```
 
+### Verify the dashboard without hardware
+
+Select **[Test Only] Write Verification Packet**. The local HTTP and Firebase paths both mark the packet as simulated. Check the badge before interpreting a reading. Test data can appear in the latest snapshot and history but uses a separate risk history.
+
+| Older builds could mislabel a test | Expected after a verification write |
+| --- | --- |
+| ![Incorrect real hardware feed badge](docs/verification-before.png) | ![Test packet marked simulated](docs/verification-after.png) |
+
 ## Release readiness
 
 The software tests use simulated input. The project is still a bench prototype. For a stable release, record the following checks against the same candidate commit.

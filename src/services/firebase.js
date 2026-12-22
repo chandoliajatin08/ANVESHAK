@@ -5,6 +5,7 @@
  * Telemetry Node: /devices/ANVESHAK-ESP32-01/latest
  */
 
+import { asTestPacket } from '../utils/testPacket';
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
   getAuth,
@@ -235,13 +236,10 @@ export const writeTestTelemetryPacket = async (sampleData = null) => {
   }
 
   const targetRef = ref(fb.db, 'devices/ANVESHAK-ESP32-01/latest');
-  const packet = sampleData || {
+  const packet = asTestPacket(sampleData || {
     timestamp: new Date().toISOString(),
     heartbeat: new Date().toISOString(),
     device: 'ANVESHAK-ESP32-01',
-    isSimulated: true,
-    isTestPacket: true,
-    source: 'test-packet',
     esp32: {
       isOnline: true,
       rssi: -54,
@@ -264,7 +262,7 @@ export const writeTestTelemetryPacket = async (sampleData = null) => {
       pitch: 3,
     },
     sosActive: false,
-  };
+  });
 
   try {
     await set(targetRef, packet);
