@@ -50,7 +50,8 @@ function selectGasMetric(packet) {
   }
   const raw = Math.max(mq2.rawAdc ?? 0, mq4.rawAdc ?? 0);
   if (mq2.rawAdc == null && mq4.rawAdc == null) return null;
-  return { name: 'Gas (raw ADC, uncalibrated)', unit: 'ADC', value: raw, warning: 800, danger: 1000 };
+  const sensor = mq2.rawAdc === raw ? 'MQ-2' : 'MQ-4';
+  return { name: 'Gas (raw ADC, uncalibrated)', historyKey: sensor + ':ADC', unit: 'ADC', value: raw, warning: 800, danger: 1000 };
 }
 
 /** Least-squares slope (units per second) of value over time. */
@@ -71,8 +72,9 @@ function analyseGas(state, metric, now) {
   if (!metric) return null;
   // MQ-2 and MQ-4 measure different gases even when both report ppm.
   const histories = state.gasByMetric;
-  if (!histories.has(metric.name)) histories.set(metric.name, []);
-  const pts = histories.get(metric.name);
+  const key = metric.historyKey ?? metric.name;
+  if (!histories.has(key)) histories.set(key, []);
+  const pts = histories.get(key);
   pts.push({ t: now, v: metric.value });
   while (pts.length && now - pts[0].t > WINDOW_MS) pts.shift();
 

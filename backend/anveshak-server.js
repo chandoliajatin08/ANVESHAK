@@ -10,6 +10,8 @@
  * ============================================================================
  */
 
+import { reading, sensorReadings } from '../shared/readings.js';
+import { legacyParser } from './legacy-frame.js';
 import express from 'express';
 import cors from 'cors';
 import admin from 'firebase-admin';
@@ -207,46 +209,7 @@ function processTelemetry(payload, sourceOverride = 'hardware') {
   const deviceId = payload.device || 'ANVESHAK-ESP32-01';
   const now = new Date().toISOString();
 
-  const rawAdc = payload.mq2?.rawAdc !== undefined && payload.mq2?.rawAdc !== null && !isNaN(Number(payload.mq2.rawAdc))
-    ? Number(payload.mq2.rawAdc)
-    : (payload.gas_adc !== undefined ? Number(payload.gas_adc) : null);
-
-  const toNum = (v) => (v !== undefined && v !== null && !isNaN(Number(v)) ? Number(v) : null);
-  const toPpm = (v) => { const n = toNum(v); return n === null || n < 0 ? null : n; };   // firmware sends -1 when uncalibrated
-  const ppm = toPpm(payload.mq2?.ppm);
-  const mq4Raw = toNum(payload.mq4?.rawAdc);
-  const mq4Ppm = toPpm(payload.mq4?.ppm);
-
-  const voltage = payload.mq2?.voltage !== undefined && payload.mq2?.voltage !== null && !isNaN(Number(payload.mq2.voltage))
-    ? Number(payload.mq2.voltage)
-    : (rawAdc !== null ? Number(((rawAdc / 4095) * 3.3).toFixed(2)) : null);
-
-  const ax = payload.mpu6050?.accel?.x !== undefined && payload.mpu6050?.accel?.x !== null && !isNaN(Number(payload.mpu6050.accel.x))
-    ? Number(payload.mpu6050.accel.x)
-    : (payload.ax !== undefined ? Number(payload.ax) : null);
-
-  const ay = payload.mpu6050?.accel?.y !== undefined && payload.mpu6050?.accel?.y !== null && !isNaN(Number(payload.mpu6050.accel.y))
-    ? Number(payload.mpu6050.accel.y)
-    : (payload.ay !== undefined ? Number(payload.ay) : null);
-
-  const az = payload.mpu6050?.accel?.z !== undefined && payload.mpu6050?.accel?.z !== null && !isNaN(Number(payload.mpu6050.accel.z))
-    ? Number(payload.mpu6050.accel.z)
-    : (payload.az !== undefined ? Number(payload.az) : null);
-
-  const gx = payload.mpu6050?.gyro?.x !== undefined && payload.mpu6050?.gyro?.x !== null && !isNaN(Number(payload.mpu6050.gyro.x))
-    ? Number(payload.mpu6050.gyro.x)
-    : (payload.gx !== undefined ? Number(payload.gx) : null);
-
-  const gy = payload.mpu6050?.gyro?.y !== undefined && payload.mpu6050?.gyro?.y !== null && !isNaN(Number(payload.mpu6050.gyro.y))
-    ? Number(payload.mpu6050.gyro.y)
-    : (payload.gy !== undefined ? Number(payload.gy) : null);
-
-  const gz = payload.mpu6050?.gyro?.z !== undefined && payload.mpu6050?.gyro?.z !== null && !isNaN(Number(payload.mpu6050.gyro.z))
-    ? Number(payload.mpu6050.gyro.z)
-    : (payload.gz !== undefined ? Number(payload.gz) : null);
-
-  const rawTemp = payload.mpu6050?.tempC ?? payload.temperature ?? payload.temp ?? payload.esp32?.chipTemp ?? null;
-  const tempC = rawTemp !== null && rawTemp !== undefined && !isNaN(Number(rawTemp)) ? Number(rawTemp) : null;
+  const { rawAdc, voltage, ppm, mq4Raw, mq4Ppm, ax, ay, az, gx, gy, gz, tempC } = sensorReadings(payload);
 
   let roll = payload.mpu6050?.roll !== undefined && !isNaN(Number(payload.mpu6050.roll)) ? Number(payload.mpu6050.roll) : null;
   let pitch = payload.mpu6050?.pitch !== undefined && !isNaN(Number(payload.mpu6050.pitch)) ? Number(payload.mpu6050.pitch) : null;
@@ -269,12 +232,12 @@ function processTelemetry(payload, sourceOverride = 'hardware') {
     source,
     esp32: {
       isOnline: payload.esp32?.isOnline !== false,
-      rssi: payload.esp32?.rssi !== undefined ? Number(payload.esp32.rssi) : (payload.rssi !== undefined ? Number(payload.rssi) : null),
-      freeHeap: payload.esp32?.freeHeap !== undefined ? Number(payload.esp32.freeHeap) : null,
+      rssi: reading(payload.esp32?.rssi, payload.rssi),
+      freeHeap: reading(payload.esp32?.freeHeap, payload.freeHeap),
       ipAddress: payload.esp32?.ipAddress ? String(payload.esp32.ipAddress) : (payload.ip ? String(payload.ip) : null),
       macAddress: payload.esp32?.macAddress ? String(payload.esp32.macAddress) : null,
-      chipTemp: payload.esp32?.chipTemp !== undefined ? Number(payload.esp32.chipTemp) : null,
-      uptimeSeconds: payload.esp32?.uptimeSeconds !== undefined ? Number(payload.esp32.uptimeSeconds) : (payload.uptime !== undefined ? Number(payload.uptime) : null),
+      chipTemp: reading(payload.esp32?.chipTemp),
+      uptimeSeconds: reading(payload.esp32?.uptimeSeconds, payload.uptime),
     },
     status: payload.status || null,                  // NORMAL / WARNING / DANGER / FALL / SOS (decided on the helmet)
     mq2: {
@@ -411,15 +374,6 @@ let activeSerialPort = null;
 let lastSerialError = null;
 let serialParser = null;
 
-// Multi-line hardware telemetry state buffer
-const serialPacketBuffer = {
-  rawAdc: null,
-  ax: null, ay: null, az: null,
-  gx: null, gy: null, gz: null,
-  tempC: null,
-  lastUpdated: 0,
-};
-
 async function initSerialMonitor() {
   try {
     // If SERIAL_PORT is set we use it directly; otherwise list the ports and auto-detect the ESP32
@@ -456,6 +410,7 @@ async function initSerialMonitor() {
 
     serialParser = activeSerialPort.pipe(new ReadlineParser({ delimiter: '\n' }));
 
+    const parseLegacy = legacyParser();
     serialParser.on('data', (rawLine) => {
       const line = rawLine.toString().trim();
       if (!line) return;
@@ -481,68 +436,16 @@ async function initSerialMonitor() {
       // Gyro(deg/s): X=-5.1 Y=1.4 Z=1.1
       // MPU Temperature: 47.40 C
       // -------------------------------------------------------------
-      const mqMatch = line.match(/MQ2\s*(?:ADC)?:?\s*(\d+)/i);
-      if (mqMatch) {
-        serialPacketBuffer.rawAdc = Number(mqMatch[1]);
-        serialPacketBuffer.lastUpdated = Date.now();
-      }
-
-      const accelMatch = line.match(/Accel\(g\):\s*X=([-\d.]+)\s+Y=([-\d.]+)\s+Z=([-\d.]+)/i);
-      if (accelMatch) {
-        serialPacketBuffer.ax = Number(accelMatch[1]);
-        serialPacketBuffer.ay = Number(accelMatch[2]);
-        serialPacketBuffer.az = Number(accelMatch[3]);
-        serialPacketBuffer.lastUpdated = Date.now();
-      }
-
-      const gyroMatch = line.match(/Gyro\(deg\/s\):\s*X=([-\d.]+)\s+Y=([-\d.]+)\s+Z=([-\d.]+)/i);
-      if (gyroMatch) {
-        serialPacketBuffer.gx = Number(gyroMatch[1]);
-        serialPacketBuffer.gy = Number(gyroMatch[2]);
-        serialPacketBuffer.gz = Number(gyroMatch[3]);
-        serialPacketBuffer.lastUpdated = Date.now();
-      }
-
-      const tempMatch = line.match(/(?:MPU\s*)?Temperature:\s*([-\d.]+)/i);
-      if (tempMatch) {
-        serialPacketBuffer.tempC = Number(tempMatch[1]);
-        serialPacketBuffer.lastUpdated = Date.now();
-
-        // End of packet block: Dispatch telemetry to UI
-        const rawAdc = serialPacketBuffer.rawAdc !== null ? serialPacketBuffer.rawAdc : 0;
-        const ax = serialPacketBuffer.ax ?? 0;
-        const ay = serialPacketBuffer.ay ?? 0;
-        const az = serialPacketBuffer.az ?? 1.0;
-        const gx = serialPacketBuffer.gx ?? 0;
-        const gy = serialPacketBuffer.gy ?? 0;
-        const gz = serialPacketBuffer.gz ?? 0;
-        const tempC = serialPacketBuffer.tempC ?? 30.0;
-
-        const roll = Math.round(Math.atan2(-ax, az) * (180 / Math.PI));
-        const pitch = Math.round(Math.atan2(ay, Math.sqrt(ax * ax + az * az)) * (180 / Math.PI));
-
+      const legacy = parseLegacy(line);
+      if (legacy) {
         processTelemetry({
+          ...legacy,
           device: 'ANVESHAK-ESP32-01',
-          source: 'usb-hardware',
-          mq2: {
-            rawAdc,
-            voltage: Number(((rawAdc / 4095) * 3.3).toFixed(2)),
-          },
-          mpu6050: {
-            accel: { x: ax, y: ay, z: az },
-            gyro: { x: gx, y: gy, z: gz },
-            tempC,
-            roll,
-            pitch,
-          },
           esp32: {
             isOnline: true,
             ipAddress: `USB-${activeSerialPort?.path || 'serial'}`,
             uptimeSeconds: Math.floor(process.uptime()),
           },
-          lora: { moduleReady: false },
-          alarmActive: rawAdc >= 1000,
-          sosActive: false,
         }, 'usb-hardware');
         return;
       }

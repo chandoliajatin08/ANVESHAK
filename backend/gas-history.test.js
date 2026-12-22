@@ -55,3 +55,16 @@ test('returning to a metric after the window expires starts learning again', (t)
   assert.equal(gas.trend, 'learning');
   assert.equal(gas.spike, false);
 });
+
+test('raw source changes do not invent an MQ-4 spike from MQ-2 history', t => {
+  feedBaseline(t, raw(400));
+  const first = analysePacket({ device: 'A', ...raw(400), mq4: { rawAdc: 900 } });
+  assert.equal(first.gas.samples, 1);
+  assert.equal(first.gas.value, 900);
+  assert.equal(first.gas.timeToDangerSec, null);
+  assert.equal(first.gas.spike, false);
+  t.mock.timers.tick(1000);
+  const next = analysePacket({ device: 'A', ...raw(850), mq4: { rawAdc: 100 } });
+  assert.equal(next.gas.samples, 21);
+  assert.equal(next.gas.spike, true);
+});

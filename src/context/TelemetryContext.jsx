@@ -1,3 +1,5 @@
+import { reading, sensorReadings } from '../../shared/readings.js';
+import { gasAlert } from '../utils/gasAlert';
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { soundEffects } from '../services/soundEffects';
 import {
@@ -22,19 +24,7 @@ const DEFAULT_THRESHOLDS = {
 };
 
 export const parseHardwarePacket = (val) => {
-  const rawAdc = val.mq2?.rawAdc ?? val.mq2?.adc ?? val.gas_adc ?? val.gas ?? null;
-  const voltage = val.mq2?.voltage ?? (rawAdc !== null ? Number(((rawAdc / 4095) * 3.3).toFixed(2)) : null);
-
-  const ax = val.mpu6050?.accel?.x ?? val.mpu?.ax ?? val.ax ?? val.accelX ?? null;
-  const ay = val.mpu6050?.accel?.y ?? val.mpu?.ay ?? val.ay ?? val.accelY ?? null;
-  const az = val.mpu6050?.accel?.z ?? val.mpu?.az ?? val.az ?? val.accelZ ?? null;
-
-  const gx = val.mpu6050?.gyro?.x ?? val.mpu?.gx ?? val.gx ?? val.gyroX ?? null;
-  const gy = val.mpu6050?.gyro?.y ?? val.mpu?.gy ?? val.gy ?? val.gyroY ?? null;
-  const gz = val.mpu6050?.gyro?.z ?? val.mpu?.gz ?? val.gz ?? val.gyroZ ?? null;
-
-  const rawTemp = val.mpu6050?.tempC ?? val.mpu?.temp ?? val.temp ?? val.temperature ?? val.esp32?.chipTemp ?? null;
-  const tempC = rawTemp !== null && !isNaN(Number(rawTemp)) ? Number(rawTemp) : null;
+  const { rawAdc, voltage, ppm, mq4Raw, mq4Ppm, ax, ay, az, gx, gy, gz, tempC } = sensorReadings(val);
 
   const roll = val.mpu6050?.roll ?? val.mpu?.roll ?? (ax !== null && az !== null ? Math.round(Math.atan2(-ax, az) * (180 / Math.PI)) : 0);
   const pitch = val.mpu6050?.pitch ?? val.mpu?.pitch ?? (ay !== null && ax !== null && az !== null ? Math.round(Math.atan2(ay, Math.sqrt(ax * ax + az * az)) * (180 / Math.PI)) : 0);
@@ -52,37 +42,27 @@ export const parseHardwarePacket = (val) => {
     device: val.device || 'ANVESHAK-ESP32-01',
     esp32: {
       isOnline: val.esp32?.isOnline !== false,
-      rssi: val.esp32?.rssi ?? val.rssi ?? null,
-      freeHeap: val.esp32?.freeHeap ?? val.freeHeap ?? null,
+      rssi: reading(val.esp32?.rssi, val.rssi),
+      freeHeap: reading(val.esp32?.freeHeap, val.freeHeap),
       ipAddress: val.esp32?.ipAddress ?? val.ipAddress ?? val.ip ?? null,
       macAddress: val.esp32?.macAddress ?? val.macAddress ?? null,
-      chipTemp: val.esp32?.chipTemp ?? null,
-      uptimeSeconds: val.esp32?.uptimeSeconds ?? val.uptime ?? null,
+      chipTemp: reading(val.esp32?.chipTemp),
+      uptimeSeconds: reading(val.esp32?.uptimeSeconds, val.uptime),
     },
     status: val.status || null,   // NORMAL / WARNING / DANGER / FALL / SOS, decided on the helmet
     mq2: {
-      rawAdc: rawAdc !== null ? Number(rawAdc) : null,
-      voltage: voltage !== null ? Number(voltage) : null,
-      ppm: val.mq2?.ppm !== undefined && val.mq2?.ppm !== null && Number(val.mq2.ppm) >= 0 ? Number(val.mq2.ppm) : null,
+      rawAdc, voltage, ppm,
       calibrated: Boolean(val.mq2?.calibrated),
     },
     mq4: {
-      enabled: Boolean(val.mq4?.enabled ?? (val.mq4?.rawAdc !== undefined && val.mq4?.rawAdc !== null)),
-      rawAdc: val.mq4?.rawAdc !== undefined && val.mq4?.rawAdc !== null ? Number(val.mq4.rawAdc) : null,
-      ppm: val.mq4?.ppm !== undefined && val.mq4?.ppm !== null && Number(val.mq4.ppm) >= 0 ? Number(val.mq4.ppm) : null,
+      enabled: Boolean(val.mq4?.enabled ?? (mq4Raw !== null)),
+      rawAdc: mq4Raw,
+      ppm: mq4Ppm,
       calibrated: Boolean(val.mq4?.calibrated),
     },
     mpu6050: {
-      accel: {
-        x: ax !== null ? Number(ax) : null,
-        y: ay !== null ? Number(ay) : null,
-        z: az !== null ? Number(az) : null,
-      },
-      gyro: {
-        x: gx !== null ? Number(gx) : null,
-        y: gy !== null ? Number(gy) : null,
-        z: gz !== null ? Number(gz) : null,
-      },
+      accel: { x: ax, y: ay, z: az },
+      gyro: { x: gx, y: gy, z: gz },
       tempC,
       roll: Number(roll),
       pitch: Number(pitch),
@@ -228,36 +208,31 @@ export const TelemetryProvider = ({ children }) => {
     }
 
     // 2. Gas threshold check (helmet status first, raw ADC thresholds as fallback)
-    const adc = Math.max(packet.mq2?.rawAdc ?? 0, packet.mq4?.rawAdc ?? 0);
-    const level = packet.gasLevel ?? (packet.status === 'DANGER' ? 2 : packet.status === 'WARNING' ? 1 : null);
-    const helmetGas = level === 2 ? 'critical' : level === 1 ? 'warning' : null;
-    const helmetDecides = level !== null || Boolean(packet.status);
-    if (helmetGas || (packet.mq2?.rawAdc !== null && packet.mq2?.rawAdc !== undefined)) {
-      if (helmetGas === 'critical' || (!helmetDecides && adc >= thresholds.gasCritical)) {
-        newAlerts.push({
-          id: `gas_crit_${Date.now()}`,
-          type: 'GAS_CRITICAL',
-          title: 'DANGEROUS GAS / SMOKE LEAK',
-          message: `Gas sensors above danger level (MQ-2 ${packet.mq2?.rawAdc ?? '-'}, MQ-4 ${packet.mq4?.rawAdc ?? '-'} ADC).`,
-          timestamp,
-          severity: 'critical',
-          acknowledged: false,
-          sensor: 'MQ-2 / MQ-4',
-          sound: 'critical',
-        });
-      } else if (helmetGas === 'warning' || (!helmetDecides && adc >= thresholds.gasWarning)) {
-        newAlerts.push({
-          id: `gas_warn_${Date.now()}`,
-          type: 'GAS_WARNING',
-          title: 'ELEVATED GAS READING',
-          message: `Gas sensors above caution level (MQ-2 ${packet.mq2?.rawAdc ?? '-'}, MQ-4 ${packet.mq4?.rawAdc ?? '-'} ADC).`,
-          timestamp,
-          severity: 'warning',
-          acknowledged: false,
-          sensor: 'MQ-2 / MQ-4',
-          sound: 'warning',
-        });
-      }
+    const severity = gasAlert(packet, thresholds);
+    if (severity === 'critical') {
+      newAlerts.push({
+        id: `gas_crit_${Date.now()}`,
+        type: 'GAS_CRITICAL',
+        title: 'DANGEROUS GAS / SMOKE LEAK',
+        message: `Gas sensors above danger level (MQ-2 ${packet.mq2?.rawAdc ?? '-'}, MQ-4 ${packet.mq4?.rawAdc ?? '-'} ADC).`,
+        timestamp,
+        severity: 'critical',
+        acknowledged: false,
+        sensor: 'MQ-2 / MQ-4',
+        sound: 'critical',
+      });
+    } else if (severity === 'warning') {
+      newAlerts.push({
+        id: `gas_warn_${Date.now()}`,
+        type: 'GAS_WARNING',
+        title: 'ELEVATED GAS READING',
+        message: `Gas sensors above caution level (MQ-2 ${packet.mq2?.rawAdc ?? '-'}, MQ-4 ${packet.mq4?.rawAdc ?? '-'} ADC).`,
+        timestamp,
+        severity: 'warning',
+        acknowledged: false,
+        sensor: 'MQ-2 / MQ-4',
+        sound: 'warning',
+      });
     }
 
     // 3. Motion / Shock Check

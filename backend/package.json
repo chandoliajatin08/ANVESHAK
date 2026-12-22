@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node anveshak-server.js",
     "dev": "node --watch anveshak-server.js",
-    "test": "node --test telemetry.test.js",
+    "test": "node --test *.test.js",
     "test:ai": "node test-ai.js"
   },
   "dependencies": {

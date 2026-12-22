@@ -23,3 +23,9 @@ export function getDeviceDiagnostics(latestPacket, deviceStatus) {
     sosButton: 'NOT REPORTED',
   };
 }
+
+export function wifiSignal(rssi, online) {
+  if (!online || !isFiniteReading(rssi)) return { value: '--', quality: 'Not reported' };
+  const quality = rssi >= -60 ? 'Excellent' : rssi >= -75 ? 'Good' : 'Fair / Weak';
+  return { value: `${rssi} dBm`, quality };
+}
